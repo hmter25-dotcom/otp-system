@@ -2,42 +2,76 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="referrer" content="no-referrer">
+    <meta name="color-scheme" content="dark">
+    <meta name="theme-color" content="#070b14">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://otp-private-j87d.onrender.com; base-uri 'none'; form-action 'none'">
     <title>بوابة استلام أكواد الاشتراك</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap');
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Tajawal', sans-serif; }
-        body { background: #070b14; color: #ffffff; min-height: 100vh; padding: 25px 15px; display: flex; justify-content: center; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Tajawal', system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif; }
+        [hidden] { display: none !important; }
+        body {
+            background: #070b14;
+            color: #ffffff;
+            min-height: 100vh;
+            min-height: 100dvh;
+            padding: 25px 15px;
+            padding-top: max(25px, env(safe-area-inset-top));
+            padding-bottom: max(25px, env(safe-area-inset-bottom));
+            display: flex;
+            justify-content: center;
+        }
         .container { width: 100%; max-width: 480px; }
 
         .brand-header { display: flex; justify-content: center; align-items: center; gap: 15px; margin-bottom: 22px; }
-        .brand-header img { height: 50px; border-radius: 12px; }
+        .brand-header img { height: 50px; width: auto; border-radius: 12px; }
 
         .card { background: #0f172a; border-radius: 18px; padding: 20px; margin-bottom: 16px; border: 1px solid rgba(255,255,255,0.06); box-shadow: 0 10px 25px rgba(0,0,0,0.4); }
+        .card--approval { border-color: #10b981; }
+        .card--signin { border-right: 3px solid #3b82f6; }
+        .card--temp { border-right: 3px solid #f59e0b; }
+        .card--login { border-right: 3px solid #10b981; }
         .card-header { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; margin-bottom: 14px; color: #94a3b8; }
-        
-        .val-display { background: #070b14; border: 1px solid #1e293b; border-radius: 12px; padding: 14px; text-align: center; font-size: 15px; font-weight: 700; color: #38bdf8; word-break: break-all; margin-bottom: 12px; }
-        
-        .code-boxes { display: flex; justify-content: center; gap: 8px; margin-bottom: 14px; direction: ltr; }
-        .code-box { width: 44px; height: 50px; background: #070b14; border: 1px solid #1e293b; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 800; color: #38bdf8; }
+        .card--approval .card-header, .card--login .card-header { color: #34d399; }
+        .card--signin .card-header { color: #60a5fa; }
+        .card--temp .card-header { color: #fbbf24; }
+        .card-hint { font-size: 12px; color: #94a3b8; margin-bottom: 12px; text-align: center; }
 
-        .btn { width: 100%; padding: 13px; border-radius: 12px; border: none; font-size: 14px; font-weight: 700; cursor: pointer; transition: 0.25s; }
+        .val-display { background: #070b14; border: 1px solid #1e293b; border-radius: 12px; padding: 14px; text-align: center; font-size: 15px; font-weight: 700; color: #38bdf8; word-break: break-all; margin-bottom: 12px; direction: rtl; }
+        .val-display.is-email { direction: ltr; }
+
+        .code-boxes { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; direction: ltr; }
+        .code-box { width: 44px; height: 50px; background: #070b14; border: 1px solid #1e293b; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 800; color: #38bdf8; }
+        .code-note { font-size: 12px; word-break: break-all; color: #34d399; padding: 8px; text-align: center; direction: rtl; }
+
+        .status { font-size: 13px; text-align: center; color: #fbbf24; margin-bottom: 16px; }
+
+        .btn { width: 100%; min-height: 46px; padding: 13px; border-radius: 12px; border: none; font-size: 14px; font-weight: 700; cursor: pointer; transition: background-color 0.25s; }
+        .btn:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
         .btn-blue { background: #2563eb; color: #fff; }
         .btn-blue:hover { background: #1d4ed8; }
         .btn-green { background: #059669; color: #fff; text-decoration: none; display: flex; justify-content: center; align-items: center; }
         .btn-green:hover { background: #047857; }
 
-        .blocked-screen { display: none; text-align: center; padding: 40px 20px; background: #0f172a; border-radius: 20px; border: 1px solid #ef4444; }
+        .blocked-screen { text-align: center; padding: 40px 20px; background: #0f172a; border-radius: 20px; border: 1px solid #ef4444; }
         .blocked-screen h2 { color: #f87171; margin-bottom: 10px; font-size: 20px; }
-        .blocked-screen p { color: #94a3b8; font-size: 14px; }
+        .blocked-screen p { color: #94a3b8; font-size: 14px; line-height: 1.7; }
+
+        @media (max-width: 360px) { .code-box { width: 38px; height: 46px; font-size: 18px; } }
+        @media (prefers-reduced-motion: reduce) { .btn { transition: none; } }
     </style>
 </head>
 <body>
 
 <div class="container">
     <div class="brand-header">
-        <img src="../9a908a4b-668e-4fc8-8718-a8818453410e.jpeg" alt="Logo" onerror="this.style.display='none'">
-        <img src="../e609dc1a-c899-4d45-8724-8bedeb033422.jpeg" alt="Logo" onerror="this.style.display='none'">
+        <img src="../9a908a4b-668e-4fc8-8718-a8818453410e.jpeg" alt="Logo" height="50" decoding="async" onerror="this.style.display='none'">
+        <img src="../e609dc1a-c899-4d45-8724-8bedeb033422.jpeg" alt="Logo" height="50" decoding="async" onerror="this.style.display='none'">
     </div>
 
     <div id="contentArea">
@@ -45,133 +79,364 @@
         <div class="card">
             <div class="card-header">✉️ بيانات الحساب (Email)</div>
             <div class="val-display" id="emailVal">جاري جلب البيانات...</div>
-            <button class="btn btn-blue" onclick="copyText('emailVal', this)">نسخ البريد</button>
+            <button type="button" class="btn btn-blue" id="btnEmail">نسخ البريد</button>
         </div>
 
-        <!-- زر رابط الموافقة السريع للشاشة -->
-        <div class="card" id="approvalCard" style="display: none; border: 1px solid #10b981;">
-            <div class="card-header" style="color: #34d399;">🔗 رابط الموافقة المباشر (تسجيل دخول الشاشة)</div>
-            <p style="font-size: 12px; color: #94a3b8; margin-bottom: 12px; text-align: center;">اضغط على الزر أدناه للموافقة الفورية وتأكيد الدخول:</p>
-            <a href="#" id="approvalLink" target="_blank" class="btn btn-green">فتح رابط الموافقة في نتفلكس ⚡</a>
+        <p class="status" id="statusMsg" role="status" aria-live="polite" hidden></p>
+
+        <!-- رابط الموافقة -->
+        <div class="card card--approval" id="approvalCard" hidden>
+            <div class="card-header">🔗 رابط الموافقة المباشر (تسجيل دخول الشاشة)</div>
+            <p class="card-hint">اضغط على الزر أدناه للموافقة الفورية وتأكيد الدخول:</p>
+            <a href="#" id="approvalLink" target="_blank" rel="noopener noreferrer nofollow" referrerpolicy="no-referrer" class="btn btn-green">فتح رابط الموافقة في نتفلكس ⚡</a>
         </div>
 
-        <!-- رمز الدخول Sign-In Code -->
-        <div class="card" style="border-right: 3px solid #3b82f6;">
-            <div class="card-header" style="color: #60a5fa;">🔒 رمز الدخول (Sign-In Code)</div>
-            <div class="code-boxes" id="signInBoxes">
-                <div class="code-box">-</div><div class="code-box">-</div><div class="code-box">-</div><div class="code-box">-</div>
-            </div>
-            <button class="btn btn-blue" id="btnSignIn" onclick="copyCode('signIn')">نسخ الرمز</button>
+        <!-- رمز الدخول -->
+        <div class="card card--signin">
+            <div class="card-header">🔒 رمز الدخول (Sign-In Code)</div>
+            <div class="code-boxes" id="signInBoxes" role="img" aria-label="لا يوجد رمز"></div>
+            <button type="button" class="btn btn-blue" id="btnSignIn">نسخ الرمز</button>
         </div>
 
-        <!-- رمز مؤقت Temporary Code -->
-        <div class="card" style="border-right: 3px solid #f59e0b;">
-            <div class="card-header" style="color: #fbbf24;">⏱️ رمز مؤقت (Temporary Code)</div>
-            <div class="code-boxes" id="tempBoxes">
-                <div class="code-box">-</div><div class="code-box">-</div><div class="code-box">-</div><div class="code-box">-</div>
-            </div>
-            <button class="btn btn-blue" id="btnTemp" onclick="copyCode('temp')">نسخ الرمز</button>
+        <!-- رمز مؤقت -->
+        <div class="card card--temp">
+            <div class="card-header">⏱️ رمز مؤقت (Temporary Code)</div>
+            <div class="code-boxes" id="tempBoxes" role="img" aria-label="لا يوجد رمز"></div>
+            <button type="button" class="btn btn-blue" id="btnTemp">نسخ الرمز</button>
         </div>
 
-        <!-- رمز التحقق Login Verification Code -->
-        <div class="card" style="border-right: 3px solid #10b981;">
-            <div class="card-header" style="color: #34d399;">🛡️ رمز التحقق (Login Verification)</div>
-            <div class="code-boxes" id="loginBoxes">
-                <div class="code-box">-</div><div class="code-box">-</div><div class="code-box">-</div><div class="code-box">-</div>
-            </div>
-            <button class="btn btn-blue" id="btnLogin" onclick="copyCode('login')">نسخ الرمز</button>
+        <!-- رمز التحقق -->
+        <div class="card card--login">
+            <div class="card-header">🛡️ رمز التحقق (Login Verification)</div>
+            <div class="code-boxes" id="loginBoxes" role="img" aria-label="لا يوجد رمز"></div>
+            <button type="button" class="btn btn-blue" id="btnLogin">نسخ الرمز</button>
         </div>
     </div>
 
     <!-- شاشة الحظر -->
-    <div id="blockedScreen" class="blocked-screen">
+    <div id="blockedScreen" class="blocked-screen" role="alert" hidden>
         <h2>⚠️ تم إيقاف صلاحية الرابط</h2>
         <p id="blockedMsg">نعتذر، انتهت صلاحية هذا الرابط أو تم استبداله برابط جديد.</p>
     </div>
 </div>
 
 <script>
-    const SERVER_URL = "https://otp-system-gfa0.onrender.com";
-    
-    const urlText = window.location.href;
-    const match = urlText.match(/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}/i);
-    const subId = match ? match[0] : null;
+(() => {
+    "use strict";
 
-    let store = { signIn: "", temp: "", login: "" };
+    const CONFIG = Object.freeze({
+        serverUrl: "https://otp-private-j87d.onrender.com",
+        endpoint: "/get-netflix",
+        pollMs: 4000,             // تحديث كل 4 ثوانٍ كما في الكود السابق
+        maxBackoffMs: 10000,      // إعادة محاولة سريعة بدون تأخير على العميل
+        timeoutMs: 65000,         // مهلة كافية لاستيقاظ سيرفر Render المجاني
+        coldStartHintMs: 6000,    // رسالة هادئة فقط إذا تأخر أول تحميل
+        flashMs: 1800,
+        codePlaceholders: 4
+    });
 
-    function renderCode(type, containerId, code) {
-        const c = document.getElementById(containerId);
-        store[type] = code || "";
-        if (!code) {
-            c.innerHTML = '<div class="code-box">-</div><div class="code-box">-</div><div class="code-box">-</div><div class="code-box">-</div>';
-            return;
-        }
-        
-        if (code.startsWith("http")) {
-            c.innerHTML = `<div style="font-size:12px; word-break:break-all; color:#34d399; font-family:monospace; padding:8px;">رابط موافقة متوفر بالزر بالأعلى</div>`;
-            return;
-        }
+    const UUID_RE = /[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}/i;
+    const PARAM_ID_RE = /^[\w-]{1,128}$/;
+    const $ = (id) => document.getElementById(id);
 
-        let html = '';
-        for (let char of String(code).trim()) {
-            html += `<div class="code-box">${char}</div>`;
-        }
-        c.innerHTML = html;
+    const els = {
+        content: $("contentArea"),
+        blocked: $("blockedScreen"),
+        blockedMsg: $("blockedMsg"),
+        email: $("emailVal"),
+        status: $("statusMsg"),
+        approvalCard: $("approvalCard"),
+        approvalLink: $("approvalLink"),
+        boxes: { signIn: $("signInBoxes"), temp: $("tempBoxes"), login: $("loginBoxes") }
+    };
+
+    const state = {
+        values: { email: "", signIn: "", temp: "", login: "" },
+        rendered: { signIn: null, temp: null, login: null },
+        hasLoadedOnce: false,
+        blocked: false,
+        inFlight: false,
+        failures: 0,
+        timer: null
+    };
+
+    function extractSubId() {
+        const source = window.location.pathname + window.location.search + window.location.hash;
+        const uuid = source.match(UUID_RE);
+        if (uuid) return uuid[0].toLowerCase();
+        const params = new URLSearchParams(window.location.search);
+        const raw = (params.get("subscriptionId") || params.get("sub_id") || "").trim().toLowerCase();
+        return PARAM_ID_RE.test(raw) ? raw : null;
     }
 
-    function fetchData() {
-        if (!subId) {
-            document.getElementById('emailVal').innerText = "رابط غير صالح";
+    const isUrlLike = (v) => /^https?:\/\//i.test(v);
+
+    function toSafeUrl(raw) {
+        try {
+            const u = new URL(String(raw).trim());
+            if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+            return u.href;
+        } catch {
+            return null;
+        }
+    }
+
+    function toText(value, max) {
+        if (value === null || value === undefined) return "";
+        const t = String(value).trim();
+        return t.length > max ? t.slice(0, max) : t;
+    }
+
+    function setStatus(message) {
+        if (message) {
+            els.status.textContent = message;
+            els.status.hidden = false;
+        } else {
+            els.status.hidden = true;
+            els.status.textContent = "";
+        }
+    }
+
+    function renderCode(type, rawValue) {
+        const rawStr = rawValue === null || rawValue === undefined ? "" : String(rawValue).trim();
+        const link = isUrlLike(rawStr) ? toSafeUrl(rawStr) : null;
+        const value = link ? toText(link, 2048) : toText(rawStr, 64);
+
+        state.values[type] = value;
+        if (state.rendered[type] === value) return;
+        state.rendered[type] = value;
+
+        const container = els.boxes[type];
+        container.replaceChildren();
+
+        if (!value) {
+            container.setAttribute("aria-label", "لا يوجد رمز");
+            for (let i = 0; i < CONFIG.codePlaceholders; i++) {
+                const box = document.createElement("div");
+                box.className = "code-box";
+                box.setAttribute("aria-hidden", "true");
+                box.textContent = "-";
+                container.appendChild(box);
+            }
             return;
         }
 
-        fetch(`${SERVER_URL}/get-netflix?sub_id=${subId}`)
-        .then(r => r.json())
-        .then(data => {
-            if (data.status === 'blocked') {
-                document.getElementById('contentArea').style.display = 'none';
-                document.getElementById('blockedScreen').style.display = 'block';
-                if (data.message) document.getElementById('blockedMsg').innerText = data.message;
+        if (link) {
+            container.setAttribute("aria-label", "رابط موافقة");
+            const note = document.createElement("div");
+            note.className = "code-note";
+            note.textContent = "رابط موافقة متوفر بالزر بالأعلى";
+            container.appendChild(note);
+            return;
+        }
+
+        container.setAttribute("aria-label", value.split("").join(" "));
+        for (const char of value) {
+            const box = document.createElement("div");
+            box.className = "code-box";
+            box.setAttribute("aria-hidden", "true");
+            box.textContent = char;
+            container.appendChild(box);
+        }
+    }
+
+    function renderEmail(value) {
+        const email = toText(value, 254);
+        if (!email) return;
+        state.values.email = email;
+        els.email.textContent = email;
+        els.email.classList.add("is-email");
+    }
+
+    function renderApproval(data) {
+        const candidates = [data.approval_url, data.signin_code, data.temp_code, data.login_code];
+        let safe = null;
+        for (const c of candidates) {
+            const text = toText(c, 2048);
+            if (text && isUrlLike(text)) {
+                safe = toSafeUrl(text);
+                if (safe) break;
+            }
+        }
+        if (safe) {
+            els.approvalLink.href = safe;
+            els.approvalCard.hidden = false;
+        } else {
+            els.approvalLink.removeAttribute("href");
+            els.approvalCard.hidden = true;
+        }
+    }
+
+    function applyData(data) {
+        renderEmail(data.email);
+        renderApproval(data);
+        renderCode("signIn", data.signin_code);
+        renderCode("temp", data.temp_code);
+        renderCode("login", data.login_code);
+    }
+
+    function showBlocked(message) {
+        state.blocked = true;
+        clearTimeout(state.timer);
+
+        state.values = { email: "", signIn: "", temp: "", login: "" };
+        els.email.textContent = "";
+        els.approvalLink.removeAttribute("href");
+        els.approvalCard.hidden = true;
+        for (const type of Object.keys(els.boxes)) {
+            state.rendered[type] = null;
+            els.boxes[type].replaceChildren();
+        }
+
+        els.content.hidden = true;
+        els.blocked.hidden = false;
+        const text = toText(message, 300);
+        if (text) els.blockedMsg.textContent = text;
+    }
+
+    async function copyToClipboard(text) {
+        try {
+            await navigator.clipboard.writeText(text);
+            return true;
+        } catch {}
+
+        let ta = null;
+        try {
+            ta = document.createElement("textarea");
+            ta.value = text;
+            ta.setAttribute("readonly", "");
+            ta.setAttribute("aria-hidden", "true");
+            ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;pointer-events:none";
+            document.body.appendChild(ta);
+            ta.focus({ preventScroll: true });
+            ta.select();
+            ta.setSelectionRange(0, text.length);
+            return document.execCommand("copy");
+        } catch {
+            return false;
+        } finally {
+            if (ta) ta.remove();
+        }
+    }
+
+    const flashTimers = new WeakMap();
+
+    function flashBtn(btn, label) {
+        if (!btn.dataset.label) btn.dataset.label = btn.textContent;
+        btn.textContent = label;
+        clearTimeout(flashTimers.get(btn));
+        flashTimers.set(btn, setTimeout(() => { btn.textContent = btn.dataset.label; }, CONFIG.flashMs));
+    }
+
+    async function handleCopy(key, btn) {
+        const val = state.values[key];
+        if (!val) {
+            flashBtn(btn, key === "email" ? "جاري الجلب..." : "لا يوجد رمز بعد");
+            return;
+        }
+        const ok = await copyToClipboard(val);
+        flashBtn(btn, ok ? "تم النسخ ✓" : "تعذر النسخ");
+    }
+
+    const subId = extractSubId();
+
+    function nextDelay() {
+        if (state.failures <= 1) return CONFIG.pollMs;
+        return Math.min(CONFIG.pollMs * state.failures, CONFIG.maxBackoffMs);
+    }
+
+    function schedule(delay) {
+        clearTimeout(state.timer);
+        if (state.blocked || document.hidden) return;
+        state.timer = setTimeout(fetchData, delay);
+    }
+
+    async function fetchData() {
+        if (state.blocked || state.inFlight) return;
+
+        if (!subId) {
+            els.email.classList.remove("is-email");
+            els.email.textContent = "رابط غير صالح";
+            return;
+        }
+
+        state.inFlight = true;
+        const controller = new AbortController();
+        const abortTimer = setTimeout(() => controller.abort(), CONFIG.timeoutMs);
+        const coldTimer = !state.hasLoadedOnce
+            ? setTimeout(() => {
+                if (!state.hasLoadedOnce && !state.blocked) {
+                    setStatus("جاري تنشيط البوابة، لحظات وتظهر البيانات...");
+                }
+            }, CONFIG.coldStartHintMs)
+            : null;
+
+        try {
+            const url = `${CONFIG.serverUrl}${CONFIG.endpoint}?sub_id=${encodeURIComponent(subId)}`;
+            const res = await fetch(url, {
+                method: "GET",
+                cache: "no-store",
+                credentials: "omit",
+                referrerPolicy: "no-referrer",
+                signal: controller.signal
+            });
+
+            let data = null;
+            try { data = await res.json(); } catch { data = null; }
+
+            if (data && data.status === "blocked") {
+                showBlocked(data.message);
                 return;
             }
 
-            if (data.status === 'success') {
-                if (data.email) document.getElementById('emailVal').innerText = data.email;
-                
-                if (data.approval_url) {
-                    const card = document.getElementById('approvalCard');
-                    const link = document.getElementById('approvalLink');
-                    link.href = data.approval_url;
-                    card.style.display = 'block';
+            if (res.ok && data && data.status === "success") {
+                state.hasLoadedOnce = true;
+                state.failures = 0;
+                setStatus("");
+                applyData(data);
+            } else {
+                state.failures++;
+                if (state.failures >= 2) {
+                    setStatus("جاري إعادة المحاولة لتحديث الأكواد...");
                 }
-
-                renderCode('signIn', 'signInBoxes', data.signin_code);
-                renderCode('temp', 'tempBoxes', data.temp_code);
-                renderCode('login', 'loginBoxes', data.login_code);
             }
-        })
-        .catch(() => {});
+        } catch {
+            state.failures++;
+            if (state.failures >= 2) {
+                setStatus("جاري إعادة الاتصال وتحديث الأكواد...");
+            }
+        } finally {
+            clearTimeout(abortTimer);
+            if (coldTimer) clearTimeout(coldTimer);
+            state.inFlight = false;
+            schedule(nextDelay());
+        }
     }
 
-    function copyText(id, btn) {
-        const text = document.getElementById(id).innerText;
-        navigator.clipboard.writeText(text).then(() => {
-            const old = btn.innerText;
-            btn.innerText = "تم النسخ ✓";
-            setTimeout(() => btn.innerText = old, 2000);
-        });
-    }
+    $("btnEmail").addEventListener("click", (e) => handleCopy("email", e.currentTarget));
+    $("btnSignIn").addEventListener("click", (e) => handleCopy("signIn", e.currentTarget));
+    $("btnTemp").addEventListener("click", (e) => handleCopy("temp", e.currentTarget));
+    $("btnLogin").addEventListener("click", (e) => handleCopy("login", e.currentTarget));
 
-    function copyCode(type) {
-        const val = store[type];
-        if (!val) return;
-        navigator.clipboard.writeText(val).then(() => {
-            alert("تم نسخ الكود بنجاح!");
-        });
-    }
+    document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+            clearTimeout(state.timer);
+        } else if (!state.blocked) {
+            clearTimeout(state.timer);
+            fetchData();
+        }
+    });
 
+    window.addEventListener("online", () => {
+        if (state.blocked) return;
+        state.failures = 0;
+        clearTimeout(state.timer);
+        fetchData();
+    });
+
+    for (const type of Object.keys(els.boxes)) renderCode(type, "");
     fetchData();
-    setInterval(fetchData, 4000);
+})();
 </script>
 
 </body>
