@@ -1,329 +1,598 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>مركز إدارة وتراخيص الاشتراكات</title>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap');
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Tajawal', sans-serif; }
-        body { background: #070b14; color: #f8fafc; min-height: 100vh; padding: 25px 15px; display: flex; justify-content: center; }
-        .admin-box { width: 100%; max-width: 600px; }
-        
-        .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-        .logout-btn { background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.3); color: #f87171; padding: 6px 14px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; display: none; }
-        .logout-btn:hover { background: #ef4444; color: #fff; }
-
-        .header { text-align: center; margin-bottom: 25px; }
-        .brands-logo { display: flex; justify-content: center; align-items: center; gap: 15px; margin-bottom: 12px; }
-        .brands-logo img { height: 45px; border-radius: 10px; }
-        .header h1 { font-size: 22px; font-weight: 800; color: #ffffff; }
-        .header p { color: #64748b; font-size: 13px; margin-top: 4px; }
-
-        .card { background: #0f172a; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 16px; padding: 22px; margin-bottom: 20px; box-shadow: 0 12px 30px rgba(0,0,0,0.4); }
-        .input-group { margin-bottom: 16px; }
-        .input-group label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 8px; color: #cbd5e1; }
-        .input-control { width: 100%; padding: 14px 16px; background: #070b14; border: 1px solid #1e293b; border-radius: 10px; color: #ffffff; font-size: 14px; outline: none; transition: 0.25s; }
-        .input-control:focus { border-color: #ef4444; box-shadow: 0 0 10px rgba(239, 68, 68, 0.2); }
-        
-        .btn { width: 100%; padding: 14px; border-radius: 10px; border: none; font-size: 15px; font-weight: 700; cursor: pointer; transition: 0.25s; color: #fff; display: flex; justify-content: center; align-items: center; gap: 8px; }
-        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
-        
-        .btn-revoke { background: #ef4444; box-shadow: 0 4px 15px rgba(239, 68, 68, 0.3); }
-        .btn-revoke:hover:not(:disabled) { background: #dc2626; }
-        .btn-primary { background: #2563eb; }
-        .btn-primary:hover:not(:disabled) { background: #1d4ed8; }
-        .btn-cancel { background: #334155; color: #cbd5e1; }
-        .btn-cancel:hover { background: #475569; }
-
-        .result-box { display: none; background: #070b14; border: 1px solid #10b981; border-radius: 12px; padding: 16px; margin-top: 15px; }
-        .result-title { font-size: 13px; color: #34d399; font-weight: 700; margin-bottom: 8px; }
-        .result-link { background: #0f172a; padding: 12px; border-radius: 8px; font-family: monospace; font-size: 12px; color: #38bdf8; word-break: break-all; direction: ltr; margin-bottom: 12px; border: 1px solid #1e293b; }
-
-        .item-card { background: #070b14; border: 1px solid #1e293b; border-radius: 12px; padding: 14px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-        .item-info { display: flex; flex-direction: column; gap: 3px; overflow: hidden; }
-        .item-id { font-family: monospace; font-size: 11px; color: #f87171; direction: ltr; text-align: right; }
-        .item-date { font-size: 11px; color: #64748b; }
-        
-        .btn-unblock { background: #059669; color: #fff; border: none; padding: 8px 14px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
-        .btn-unblock:hover { background: #047857; }
-
-        .alert { padding: 12px 15px; border-radius: 10px; font-size: 13px; margin-bottom: 15px; display: none; text-align: center; font-weight: 700; }
-        .alert-success { background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid #059669; }
-        .alert-error { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid #dc2626; }
-
-        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.75); backdrop-filter: blur(4px); display: none; justify-content: center; align-items: center; z-index: 999; padding: 20px; }
-        .modal-box { background: #0f172a; border: 1px solid #334155; border-radius: 18px; max-width: 420px; width: 100%; padding: 24px; box-shadow: 0 20px 45px rgba(0,0,0,0.6); }
-        .modal-title { font-size: 17px; font-weight: 800; color: #fff; margin-bottom: 10px; }
-        .modal-body { font-size: 14px; color: #94a3b8; line-height: 1.6; margin-bottom: 20px; }
-        .modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
-        .modal-actions .btn { width: auto; padding: 10px 20px; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<title>مركز إدارة وتراخيص الاشتراكات</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0a0d;--card:#12141a;--inner:#0d0f14;--border:rgba(217,222,230,.1);--text:#f3f5f8;--muted:#8b95a5;--silver:#d9dee6;--crimson:#e01b2f;--crimson-h:#c31426;--emerald:#10b981;--amber:#f59e0b;--blue:#2563eb}
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Tajawal',system-ui,sans-serif}
+[hidden]{display:none!important}
+body{background:radial-gradient(circle at top,#181018 0%,var(--bg) 55%) fixed;color:var(--text);min-height:100vh;padding:24px 14px 48px;display:flex;justify-content:center}
+.admin-box{width:100%;max-width:660px}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.top-bar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:20px;padding:10px 14px;background:rgba(18,20,26,.85);border:1px solid var(--border);border-radius:14px}
+.status-pill{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:var(--silver);cursor:pointer;background:none;border:0}
+.status-dot{width:9px;height:9px;border-radius:50%;background:var(--amber);box-shadow:0 0 10px var(--amber)}
+.status-dot.online{background:var(--emerald);box-shadow:0 0 10px var(--emerald)}
+.status-dot.offline{background:var(--crimson);box-shadow:0 0 10px var(--crimson)}
+.top-actions{display:flex;gap:8px}
+.mini-btn{background:rgba(255,255,255,.05);border:1px solid var(--border);color:var(--silver);padding:6px 12px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;transition:.2s}
+.mini-btn:hover:not(:disabled){background:rgba(255,255,255,.12)}
+.mini-btn.danger{background:rgba(224,27,47,.12);border-color:rgba(224,27,47,.35);color:#ff6b7a}
+.mini-btn.danger:hover:not(:disabled){background:var(--crimson);color:#fff}
+.mini-btn:disabled{opacity:.5;cursor:not-allowed}
+.header{text-align:center;margin-bottom:22px}
+.brands-logo{display:flex;justify-content:center;gap:14px;margin-bottom:12px}
+.brands-logo img{height:46px;border-radius:10px;border:1px solid var(--border)}
+.header h1{font-size:23px;font-weight:800}
+.header p{color:var(--muted);font-size:13px;margin-top:4px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:22px;margin-bottom:18px;box-shadow:0 14px 36px rgba(0,0,0,.45)}
+.card-accent{border-top:3px solid var(--crimson)}
+.input-group{margin-bottom:15px}
+.input-group label{display:block;font-size:13px;font-weight:700;margin-bottom:8px;color:var(--silver)}
+.input-wrap{position:relative}
+.input-control{width:100%;padding:13px 15px;background:var(--inner);border:1px solid rgba(255,255,255,.12);border-radius:10px;color:#fff;font-size:14px;outline:none;transition:.2s}
+.input-control.ltr{direction:ltr;text-align:left;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+.input-control:focus{border-color:var(--crimson);box-shadow:0 0 0 3px rgba(224,27,47,.18)}
+.toggle-pass{position:absolute;left:10px;top:50%;transform:translateY(-50%);background:0;border:0;color:var(--muted);font-size:12px;font-weight:700;cursor:pointer;padding:4px 6px}
+.toggle-pass:hover{color:#fff}
+.remember-row{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:13px;color:var(--muted);cursor:pointer}
+.remember-row input{accent-color:var(--crimson);width:15px;height:15px}
+.hint{font-size:11px;color:var(--muted);margin-bottom:16px;line-height:1.6}
+.uuid-preview{margin-top:8px;padding:8px 12px;border-radius:8px;background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.25);color:#6ee7b7;font-size:12px;font-family:ui-monospace,monospace;direction:ltr;text-align:left;word-break:break-all}
+.uuid-preview.bad{background:rgba(224,27,47,.08);border-color:rgba(224,27,47,.3);color:#ff7a88;direction:rtl;text-align:right;font-family:inherit}
+.btn{width:100%;padding:13px 16px;border-radius:10px;border:0;font-size:15px;font-weight:700;cursor:pointer;transition:.2s;color:#fff;display:flex;justify-content:center;align-items:center;gap:8px}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn-revoke{background:var(--crimson);box-shadow:0 6px 20px rgba(224,27,47,.28)}
+.btn-revoke:hover:not(:disabled){background:var(--crimson-h)}
+.btn-primary{background:var(--blue)}
+.btn-primary:hover:not(:disabled){background:#1d4ed8}
+.btn-ok{background:#059669}
+.btn-ok:hover:not(:disabled){background:#047857}
+.btn-cancel{background:#262b36;color:var(--silver)}
+.btn-cancel:hover:not(:disabled){background:#343b49}
+.result-box{background:var(--inner);border:1px solid var(--emerald);border-radius:12px;padding:16px;margin-top:16px}
+.result-title{font-size:13px;color:#34d399;font-weight:700;margin-bottom:10px}
+.result-link{background:#141821;padding:12px;border-radius:8px;font-family:ui-monospace,monospace;font-size:12px;color:#38bdf8;word-break:break-all;direction:ltr;text-align:left;margin-bottom:12px;border:1px solid rgba(56,189,248,.2);user-select:all}
+.list-header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.list-title{font-size:15px;font-weight:800;color:var(--silver)}
+.badge{background:rgba(224,27,47,.14);border:1px solid rgba(224,27,47,.3);padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;color:#ff6b7a}
+.search-bar{display:flex;gap:8px;margin-bottom:14px}
+.search-bar .input-control{padding:10px 12px;font-size:13px}
+.refresh-btn{background:#1c212c;border:1px solid var(--border);color:var(--silver);border-radius:10px;padding:0 14px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
+.refresh-btn:hover:not(:disabled){background:#262c3a}
+.refresh-btn:disabled{opacity:.5}
+.item-card{background:var(--inner);border:1px solid var(--border);border-radius:12px;padding:13px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.item-info{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.item-id{font-family:ui-monospace,monospace;font-size:12px;color:#ff7a88;direction:ltr;text-align:left;word-break:break-all}
+.item-date{font-size:11px;color:var(--muted)}
+.item-actions{display:flex;gap:6px}
+.btn-sm{border:0;padding:8px 12px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;transition:.2s;color:#fff}
+.btn-copy-id{background:#1e2430;color:var(--silver);border:1px solid var(--border)}
+.btn-copy-id:hover{background:#2b3344}
+.btn-unblock{background:#059669}
+.btn-unblock:hover:not(:disabled){background:#047857}
+.btn-sm:disabled{opacity:.5;cursor:not-allowed}
+.empty{color:var(--muted);font-size:13px;text-align:center;padding:16px}
+.alert{padding:12px 14px;border-radius:10px;font-size:13px;margin-bottom:15px;text-align:center;font-weight:700;line-height:1.5}
+.alert-success{background:rgba(16,185,129,.14);color:#34d399;border:1px solid #059669}
+.alert-error{background:rgba(224,27,47,.14);color:#ff7a88;border:1px solid #dc2626}
+.alert-info{background:rgba(245,158,11,.14);color:#fbbf24;border:1px solid #d97706}
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.78);backdrop-filter:blur(5px);display:flex;justify-content:center;align-items:center;z-index:999;padding:20px}
+.modal-box{background:var(--card);border:1px solid rgba(255,255,255,.14);border-radius:18px;max-width:430px;width:100%;padding:24px;box-shadow:0 24px 50px rgba(0,0,0,.65)}
+.modal-title{font-size:17px;font-weight:800;margin-bottom:10px}
+.modal-body{font-size:14px;color:var(--muted);line-height:1.7;margin-bottom:14px}
+.modal-id{background:var(--inner);border:1px solid var(--border);padding:10px;border-radius:8px;font-family:ui-monospace,monospace;font-size:12px;color:#ff7a88;direction:ltr;text-align:left;word-break:break-all;margin-bottom:18px}
+.modal-actions{display:flex;gap:10px;justify-content:flex-end}
+.modal-actions .btn{width:auto;padding:10px 20px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+@media (max-width:420px){.card{padding:16px}.item-actions{width:100%}.item-actions .btn-sm{flex:1}}
+</style>
 </head>
 <body>
-
-<div class="admin-box">
-    <div class="top-bar">
-        <span style="font-size: 12px; color: #475569;">بوابة الإدارة المركزية</span>
-        <button class="logout-btn" id="logoutBtn" onclick="logoutAdmin()">تسجيل الخروج 🚪</button>
+<main class="admin-box">
+  <div class="top-bar">
+    <button type="button" class="status-pill" id="statusPill" title="اضغط لإعادة فحص السيرفر">
+      <span class="status-dot" id="statusDot"></span>
+      <span id="statusText" role="status" aria-live="polite">جاري إيقاظ السيرفر...</span>
+    </button>
+    <div class="top-actions">
+      <button type="button" class="mini-btn" id="backupBtn" hidden>نسخة احتياطية</button>
+      <button type="button" class="mini-btn danger" id="logoutBtn" hidden>تسجيل الخروج</button>
     </div>
+  </div>
 
-    <div class="header">
-        <div class="brands-logo">
-            <img src="../9a908a4b-668e-4fc8-8718-a8818453410e.jpeg" alt="Logo" onerror="this.style.display='none'">
-            <img src="../e609dc1a-c899-4d45-8724-8bedeb033422.jpeg" alt="Logo" onerror="this.style.display='none'">
-        </div>
-        <h1>مركز إدارة وتراخيص الاشتراكات</h1>
-        <p>إلغاء الصلاحيات وإصدار الروابط الجديدة بضغطة زر واحدة</p>
+  <header class="header">
+    <div class="brands-logo">
+      <img src="../9a908a4b-668e-4fc8-8718-a8818453410e.jpeg" alt="" onerror="this.remove()">
+      <img src="../e609dc1a-c899-4d45-8724-8bedeb033422.jpeg" alt="" onerror="this.remove()">
     </div>
+    <h1>مركز إدارة وتراخيص الاشتراكات</h1>
+    <p>تعطيل الروابط وإصدار البديل وإدارة المحظورين من لوحة واحدة</p>
+  </header>
 
-    <!-- تسجيل الدخول -->
-    <div class="card" id="authCard">
-        <div class="input-group">
-            <label>رمز الدخول الإداري:</label>
-            <input type="password" id="adminPass" class="input-control" placeholder="أدخل الرمز السري...">
-        </div>
-        <button class="btn btn-primary" id="loginBtn" onclick="loginAdmin()">دخول النظام</button>
-        <div id="loginAlert" class="alert alert-error" style="margin-top: 14px;"></div>
+  <section class="card card-accent" id="authCard" aria-label="تسجيل الدخول">
+    <div class="input-group">
+      <label for="adminPass">رمز الدخول الإداري:</label>
+      <div class="input-wrap">
+        <input type="password" id="adminPass" class="input-control" placeholder="أدخل رمز ADMIN_PASSWORD..." autocomplete="current-password">
+        <button type="button" class="toggle-pass" id="togglePassBtn" aria-controls="adminPass">إظهار</button>
+      </div>
     </div>
+    <label class="remember-row"><input type="checkbox" id="rememberCheck"><span>حفظ الدخول على هذا الجهاز</span></label>
+    <p class="hint">لا تفعّل الحفظ إلا على جهاز شخصي موثوق؛ يُخزَّن الرمز داخل المتصفح.</p>
+    <button type="button" class="btn btn-primary" id="loginBtn">دخول النظام</button>
+    <div id="loginAlert" class="alert" style="margin:14px 0 0" role="alert" hidden></div>
+  </section>
 
-    <!-- لوحة التحكم -->
-    <div id="controlPanel" style="display: none;">
-        
-        <div id="actionAlert" class="alert"></div>
+  <div id="controlPanel" hidden>
+    <div id="actionAlert" class="alert" role="status" aria-live="polite" hidden></div>
 
-        <div class="card" style="border-top: 3px solid #ef4444;">
-            <div class="input-group">
-                <label>رابط الوصول الحالي أو المعرف (ID):</label>
-                <input type="text" id="targetSubInput" class="input-control" placeholder="ألصق الرابط الحالي لتعطيله وتوليد الجديد فوراً...">
-            </div>
+    <section class="card card-accent">
+      <div class="input-group">
+        <label for="targetSubInput">رابط العميل الحالي أو المعرف (Subscription ID):</label>
+        <input type="text" id="targetSubInput" class="input-control ltr" placeholder="https://elevara1.shop/otp.netflix/?subscriptionId=..." autocomplete="off" spellcheck="false">
+        <div id="uuidPreview" class="uuid-preview" hidden></div>
+      </div>
+      <button type="button" class="btn btn-revoke" id="openRevokeBtn">إلغاء الرابط الحالي وإصدار رابط جديد</button>
+      <div id="resultBox" class="result-box" hidden>
+        <div class="result-title">تم إلغاء الرابط السابق وإصدار الرابط الجديد:</div>
+        <div class="result-link" id="generatedLink"></div>
+        <button type="button" class="btn btn-primary" id="copyNewBtn">نسخ الرابط الجديد</button>
+      </div>
+    </section>
 
-            <button class="btn btn-revoke" onclick="openRevokeModal()">
-                <span>إلغاء الصلاحية وإصدار رابط جديد</span>
-            </button>
+    <section class="card">
+      <div class="list-header">
+        <h2 class="list-title">الروابط المعطلة والملغاة</h2>
+        <span id="countBadge" class="badge">0 معطل</span>
+      </div>
+      <div class="search-bar">
+        <input type="search" id="searchBlocked" class="input-control" placeholder="ابحث بالمعرف (ID) أو التاريخ..." aria-label="بحث في الروابط المعطلة">
+        <button type="button" class="refresh-btn" id="refreshListBtn">تحديث</button>
+      </div>
+      <div id="blockedListContainer"><p class="empty">جاري تحميل القائمة...</p></div>
+    </section>
+  </div>
+</main>
 
-            <!-- صندوق الرابط الجديد -->
-            <div id="resultBox" class="result-box">
-                <div class="result-title">✓ تم إلغاء الصلاحية ونسخ الرابط الجديد لحافظتك تلقائياً:</div>
-                <div class="result-link" id="generatedLink"></div>
-                <button class="btn btn-primary" id="copyNewBtn" onclick="copyGeneratedLink()">نسخ الرابط مجدداً 📋</button>
-            </div>
-        </div>
-
-        <div class="card">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
-                <div style="font-size: 15px; font-weight: 800; color: #cbd5e1;">الروابط المعطلة والملغاة</div>
-                <span id="countBadge" style="background:#1e293b; padding:3px 10px; border-radius:10px; font-size:12px; color:#f87171;">0 معطل</span>
-            </div>
-            <div id="blockedListContainer">
-                <p style="color: #64748b; font-size: 13px; text-align: center; padding: 15px;">جاري المزامنة...</p>
-            </div>
-        </div>
+<div class="modal-overlay" id="confirmModal" hidden>
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalBody">
+    <h2 class="modal-title" id="modalTitle"></h2>
+    <p class="modal-body" id="modalBody"></p>
+    <div class="modal-id" id="modalSubId"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-cancel" id="modalCancel">إلغاء</button>
+      <button type="button" class="btn btn-revoke" id="modalConfirm">تأكيد التنفيذ</button>
     </div>
-</div>
-
-<!-- نافذة التأكيد المنبثقة -->
-<div class="modal-overlay" id="confirmModal">
-    <div class="modal-box">
-        <div class="modal-title">Revoke & Issue New Link</div>
-        <div class="modal-body">
-            أي شخص لديه رابط الوصول الحالي سيفقد إمكانية الوصول فوراً. سيتم إصدار رابط وصول جديد ونسخه إلى الحافظة تلقائياً. هل ترغب بالاستمرار؟
-        </div>
-        <div class="modal-actions">
-            <button class="btn btn-cancel" onclick="closeRevokeModal()">Cancel</button>
-            <button class="btn btn-revoke" id="confirmRevokeBtn" onclick="executeRevokeAndIssue()">Confirm</button>
-        </div>
-    </div>
+  </div>
 </div>
 
 <script>
-    const SERVER_URL = "https://otp-system-gfa0.onrender.com";
-    let CURRENT_PASS = localStorage.getItem("elevaraa_admin_token") || "";
+(() => {
+  "use strict";
 
-    function extractUUID(str) {
-        if (!str) return "";
-        const m = str.match(/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}/i);
-        return m ? m[0].toLowerCase() : str.trim();
+  const CONFIG = Object.freeze({
+    SERVER_URL: "https://otp-private-j87d.onrender.com",
+    STORAGE_KEY: "elevaraa_admin_token",
+    TIMEOUT_MS: 65000
+  });
+  const UUID_RE = /[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}/i;
+  const ID_RE = /^[a-z0-9-]{1,64}$/;
+
+  const $ = (id) => document.getElementById(id);
+  const state = { pass: "", blocked: [], pingSeq: 0, alertTimer: null, modal: null, modalBusy: false, lastFocus: null };
+
+  const store = {
+    get() { try { return localStorage.getItem(CONFIG.STORAGE_KEY) || sessionStorage.getItem(CONFIG.STORAGE_KEY) || ""; } catch { return ""; } },
+    set(v, persist) {
+      store.clear();
+      try { (persist ? localStorage : sessionStorage).setItem(CONFIG.STORAGE_KEY, v); } catch {}
+    },
+    clear() { try { localStorage.removeItem(CONFIG.STORAGE_KEY); sessionStorage.removeItem(CONFIG.STORAGE_KEY); } catch {} }
+  };
+
+  function normalizeSubId(raw) {
+    let s = String(raw ?? "").trim();
+    const m = s.match(UUID_RE);
+    if (m) return m[0].toLowerCase();
+    try { const p = new URL(s).searchParams.get("subscriptionId"); if (p) s = p; } catch {}
+    return s.toLowerCase();
+  }
+  const isValidId = (s) => ID_RE.test(s);
+
+  function normalizeBlocked(list) {
+    if (!Array.isArray(list)) return [];
+    return list
+      .map((it) => (it && typeof it === "object") ? { id: String(it.id ?? ""), date: String(it.date || "—") } : { id: String(it ?? ""), date: "—" })
+      .filter((it) => it.id);
+  }
+
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch {}
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;opacity:0";
+      document.body.appendChild(ta); ta.select();
+      const ok = document.execCommand("copy");
+      ta.remove();
+      return ok;
+    } catch { return false; }
+  }
+
+  function flashText(btn, text, ms = 1800) {
+    const old = btn.dataset.label || btn.textContent;
+    btn.dataset.label = old;
+    btn.textContent = text;
+    setTimeout(() => { btn.textContent = old; }, ms);
+  }
+
+  async function api(path, { method = "POST", body, timeout = CONFIG.TIMEOUT_MS } = {}) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeout);
+    try {
+      const resp = await fetch(CONFIG.SERVER_URL + path, {
+        method,
+        headers: body ? { "Content-Type": "application/json" } : undefined,
+        body: body ? JSON.stringify(body) : undefined,
+        signal: ctrl.signal,
+        cache: "no-store",
+        credentials: "omit",
+        referrerPolicy: "no-referrer"
+      });
+      let data = {};
+      try { data = await resp.json(); } catch {}
+      if (data === null || typeof data !== "object") data = {};
+      return { ok: resp.ok, status: resp.status, data };
+    } catch (err) {
+      const e = new Error(err.name === "AbortError" ? "timeout" : "network");
+      e.kind = e.message;
+      throw e;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  const adminCall = (path, extra = {}) => api(path, { body: { password: state.pass, ...extra } });
+  const isSuccess = (res) => res.ok && res.data.status === "success";
+  const isAuthFail = (res) => res.status === 401 || res.status === 403;
+
+  function setStatus(kind, text) {
+    $("statusDot").className = "status-dot" + (kind === "online" || kind === "offline" ? " " + kind : "");
+    $("statusText").textContent = text;
+  }
+
+  function showAlert(el, text, type) {
+    el.className = `alert alert-${type}`;
+    el.textContent = text;
+    el.hidden = false;
+  }
+
+  function topAlert(text, type = "success") {
+    const el = $("actionAlert");
+    showAlert(el, text, type);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    clearTimeout(state.alertTimer);
+    state.alertTimer = setTimeout(() => { el.hidden = true; }, 6000);
+  }
+
+  function setLoggedIn(on) {
+    $("authCard").hidden = on;
+    $("controlPanel").hidden = !on;
+    $("logoutBtn").hidden = !on;
+    $("backupBtn").hidden = !on;
+  }
+
+  function networkMessage(err, fallback) {
+    return err.kind === "timeout" ? "انتهت مهلة الاتصال، السيرفر قد يكون في وضع السكون. أعد المحاولة." : fallback;
+  }
+
+  function handleAuthFail(res) {
+    if (!isAuthFail(res)) return false;
+    logout();
+    showAlert($("loginAlert"), "انتهت الجلسة أو تغيّر الرمز، سجّل الدخول من جديد.", "error");
+    return true;
+  }
+
+  async function pingServer() {
+    const seq = ++state.pingSeq;
+    setStatus("checking", "جاري فحص وإيقاظ السيرفر...");
+    try {
+      const res = await api("/", { method: "GET" });
+      if (seq !== state.pingSeq) return;
+      if (res.ok && res.data.status === "active") setStatus("online", "السيرفر متصل ونشط");
+      else setStatus("offline", "استجابة غير متوقعة من السيرفر");
+    } catch (err) {
+      if (seq !== state.pingSeq) return;
+      setStatus("offline", err.kind === "timeout" ? "انتهت مهلة الإيقاظ - اضغط لإعادة المحاولة" : "تعذر الوصول للسيرفر - اضغط للمحاولة");
+    }
+  }
+
+  async function verifyAndLoad(pass, auto = false) {
+    const btn = $("loginBtn");
+    if (!auto) {
+      $("loginAlert").hidden = true;
+      btn.disabled = true;
+      btn.textContent = "جاري التحقق (قد يستغرق لحظات لإيقاظ السيرفر)...";
+    }
+    try {
+      const res = await api("/admin/list-blocked", { body: { password: pass } });
+      if (isSuccess(res)) {
+        state.pass = pass;
+        if (!auto) store.set(pass, $("rememberCheck").checked);
+        state.blocked = normalizeBlocked(res.data.blocked);
+        setStatus("online", "السيرفر متصل ونشط");
+        setLoggedIn(true);
+        renderList();
+      } else {
+        if (isAuthFail(res)) {
+          store.clear();
+          state.pass = "";
+        }
+        setLoggedIn(false);
+        if (!auto) {
+          showAlert(
+            $("loginAlert"),
+            res.status === 429 ? "محاولات كثيرة خاطئة، انتظر 5 دقائق ثم حاول مجدداً." : (res.data.message || "رمز الدخول غير صحيح."),
+            "error"
+          );
+        } else if (!isAuthFail(res)) {
+          showAlert($("loginAlert"), "السيرفر لم يستجب بعد أثناء الاستيقاظ، حدّث الصفحة أو أعد الدخول بعد لحظات.", "info");
+        }
+      }
+    } catch (err) {
+      if (!auto) showAlert($("loginAlert"), err.kind === "timeout" ? "السيرفر ما زال يستيقظ من وضع السكون، اضغط دخول النظام مرة أخرى الآن." : "تعذر الاتصال بالسيرفر، تأكد من الإنترنت وحاول مرة أخرى.", "info");
+      else showAlert($("loginAlert"), "تعذر استعادة الجلسة تلقائياً، حدّث الصفحة أو أدخل الرمز يدوياً.", "info");
+    } finally {
+      if (!auto) { btn.disabled = false; btn.textContent = "دخول النظام"; }
+    }
+  }
+
+  function login() {
+    const pass = $("adminPass").value.trim();
+    if (!pass) return showAlert($("loginAlert"), "يرجى إدخال رمز الدخول الإداري أولاً.", "error");
+    verifyAndLoad(pass);
+  }
+
+  function logout() {
+    store.clear();
+    state.pass = "";
+    state.blocked = [];
+    $("adminPass").value = "";
+    $("adminPass").type = "password";
+    $("togglePassBtn").textContent = "إظهار";
+    $("targetSubInput").value = "";
+    $("uuidPreview").hidden = true;
+    $("resultBox").hidden = true;
+    $("generatedLink").textContent = "";
+    $("loginAlert").hidden = true;
+    closeModal(true);
+    setLoggedIn(false);
+  }
+
+  function openModal({ title, body, id, confirmText, confirmClass, onConfirm }) {
+    state.lastFocus = document.activeElement;
+    $("modalTitle").textContent = title;
+    $("modalBody").textContent = body;
+    $("modalSubId").textContent = id;
+    const c = $("modalConfirm");
+    c.textContent = confirmText;
+    c.className = `btn ${confirmClass}`;
+    c.disabled = false;
+    $("modalCancel").disabled = false;
+    state.modal = { onConfirm };
+    $("confirmModal").hidden = false;
+    $("modalCancel").focus();
+  }
+
+  function closeModal(force = false) {
+    if ($("confirmModal").hidden || (state.modalBusy && !force)) return;
+    $("confirmModal").hidden = true;
+    state.modal = null;
+    if (state.lastFocus && document.contains(state.lastFocus)) state.lastFocus.focus();
+  }
+
+  function trapFocus(e) {
+    if (e.key === "Escape") return closeModal();
+    if (e.key !== "Tab") return;
+    const f = [...$("confirmModal").querySelectorAll("button:not(:disabled)")];
+    if (!f.length) return;
+    const first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+
+  function updatePreview() {
+    const raw = $("targetSubInput").value.trim();
+    const box = $("uuidPreview");
+    if (!raw) { box.hidden = true; return; }
+    const id = normalizeSubId(raw);
+    const ok = isValidId(id);
+    box.className = "uuid-preview" + (ok ? "" : " bad");
+    box.textContent = ok ? `ID المستخرج: ${id}` : "المعرف غير صالح: يُسمح بحروف وأرقام وشرطات فقط (حتى 64 خانة).";
+    box.hidden = false;
+  }
+
+  function openRevoke() {
+    const id = normalizeSubId($("targetSubInput").value);
+    if (!isValidId(id)) return topAlert("يرجى لصق رابط اشتراك صحيح أو معرف ID صالح أولاً.", "error");
+    openModal({
+      title: "تأكيد إلغاء الرابط وإصدار بديل",
+      body: "سيتم حظر الرابط التالي فوراً عن أي عميل يستخدمه، وإصدار رابط جديد بديل مرتبط بنفس الاشتراك ونسخه لحافظتك:",
+      id, confirmText: "تأكيد التنفيذ", confirmClass: "btn-revoke",
+      onConfirm: () => revokeAndIssue(id)
+    });
+  }
+
+  async function revokeAndIssue(id) {
+    try {
+      const res = await adminCall("/admin/revoke-and-issue", { sub_id: id });
+      closeModal(true);
+      if (handleAuthFail(res)) return;
+      if (isSuccess(res) && typeof res.data.new_link === "string") {
+        $("generatedLink").textContent = res.data.new_link;
+        $("resultBox").hidden = false;
+        const copied = await copyText(res.data.new_link);
+        $("targetSubInput").value = "";
+        $("uuidPreview").hidden = true;
+        if (Array.isArray(res.data.blocked)) state.blocked = normalizeBlocked(res.data.blocked);
+        renderList();
+        topAlert(copied ? "تم تعطيل الرابط السابق وإصدار الرابط الجديد ونسخه للحافظة." : "تم إصدار الرابط الجديد، انسخه يدوياً من الصندوق.", copied ? "success" : "info");
+      } else {
+        topAlert(res.data.message || "تعذر تنفيذ العملية.", "error");
+      }
+    } catch (err) {
+      closeModal(true);
+      topAlert(networkMessage(err, "تعذر الاتصال بالسيرفر أثناء تنفيذ العملية. تحقق من القائمة قبل إعادة المحاولة."), "error");
+    }
+  }
+
+  async function refreshList() {
+    const btn = $("refreshListBtn");
+    btn.disabled = true; btn.textContent = "جاري...";
+    try {
+      const res = await adminCall("/admin/list-blocked");
+      if (handleAuthFail(res)) return;
+      if (isSuccess(res)) { state.blocked = normalizeBlocked(res.data.blocked); renderList(); topAlert("تم تحديث قائمة الروابط المعطلة.", "success"); }
+      else topAlert(res.data.message || "تعذر تحديث القائمة.", "error");
+    } catch (err) {
+      topAlert(networkMessage(err, "تعذر الاتصال بالسيرفر."), "error");
+    } finally { btn.disabled = false; btn.textContent = "تحديث"; }
+  }
+
+  async function unblock(id) {
+    try {
+      const res = await adminCall("/admin/unblock", { sub_id: id });
+      closeModal(true);
+      if (handleAuthFail(res)) return;
+      if (isSuccess(res)) {
+        if (Array.isArray(res.data.blocked)) state.blocked = normalizeBlocked(res.data.blocked);
+        else state.blocked = state.blocked.filter((b) => b.id !== id);
+        renderList();
+        topAlert("تمت استعادة صلاحية الرابط بنجاح.", "success");
+      } else topAlert(res.data.message || "تعذر إلغاء الحظر.", "error");
+    } catch (err) {
+      closeModal(true);
+      topAlert(networkMessage(err, "تعذر الاتصال بالسيرفر."), "error");
+    }
+  }
+
+  function renderList() {
+    const box = $("blockedListContainer");
+    const q = $("searchBlocked").value.trim().toLowerCase();
+    const rows = state.blocked.filter((it) => !q || it.id.toLowerCase().includes(q) || it.date.toLowerCase().includes(q));
+    $("countBadge").textContent = q ? `${rows.length} من ${state.blocked.length}` : `${state.blocked.length} معطل`;
+    box.replaceChildren();
+
+    if (!rows.length) {
+      const p = document.createElement("p");
+      p.className = "empty";
+      p.textContent = q ? "لا توجد نتائج مطابقة للبحث." : "لا توجد روابط معطلة حالياً.";
+      box.appendChild(p);
+      return;
     }
 
-    window.addEventListener("DOMContentLoaded", () => {
-        if (CURRENT_PASS) verifyAndLoad(CURRENT_PASS, true);
+    const frag = document.createDocumentFragment();
+    rows.forEach(({ id, date }) => {
+      const card = document.createElement("div"); card.className = "item-card";
+      const info = document.createElement("div"); info.className = "item-info";
+      const idEl = document.createElement("span"); idEl.className = "item-id"; idEl.textContent = id;
+      const dEl = document.createElement("span"); dEl.className = "item-date"; dEl.textContent = `تاريخ التعطيل: ${date}`;
+      info.append(idEl, dEl);
+
+      const actions = document.createElement("div"); actions.className = "item-actions";
+      const copyBtn = document.createElement("button");
+      copyBtn.type = "button"; copyBtn.className = "btn-sm btn-copy-id"; copyBtn.textContent = "نسخ ID";
+      copyBtn.addEventListener("click", async () => flashText(copyBtn, (await copyText(id)) ? "تم النسخ" : "فشل النسخ", 1500));
+
+      const ub = document.createElement("button");
+      ub.type = "button"; ub.className = "btn-sm btn-unblock"; ub.textContent = "إلغاء الحظر";
+      ub.addEventListener("click", () => openModal({
+        title: "تأكيد إلغاء الحظر",
+        body: "سيعود هذا الرابط للعمل فوراً لدى أي شخص يملكه:",
+        id, confirmText: "إلغاء الحظر", confirmClass: "btn-ok",
+        onConfirm: () => unblock(id)
+      }));
+
+      actions.append(copyBtn, ub);
+      card.append(info, actions);
+      frag.appendChild(card);
+    });
+    box.appendChild(frag);
+  }
+
+  async function backup() {
+    const btn = $("backupBtn");
+    btn.disabled = true; btn.textContent = "جاري النسخ...";
+    try {
+      const res = await adminCall("/admin/backup");
+      if (handleAuthFail(res)) return;
+      if (isSuccess(res)) topAlert(`تم إنشاء نسخة احتياطية بنجاح: ${res.data.snapshot ?? ""}`, "success");
+      else topAlert(res.data.message || "فشل إنشاء النسخة الاحتياطية.", "error");
+    } catch (err) {
+      topAlert(networkMessage(err, "تعذر الاتصال بالسيرفر لإنشاء النسخة."), "error");
+    } finally { btn.disabled = false; btn.textContent = "نسخة احتياطية"; }
+  }
+
+  function init() {
+    $("statusPill").addEventListener("click", pingServer);
+    $("loginBtn").addEventListener("click", login);
+    $("logoutBtn").addEventListener("click", logout);
+    $("backupBtn").addEventListener("click", backup);
+    $("openRevokeBtn").addEventListener("click", openRevoke);
+    $("refreshListBtn").addEventListener("click", refreshList);
+    $("targetSubInput").addEventListener("input", updatePreview);
+    $("targetSubInput").addEventListener("keydown", (e) => { if (e.key === "Enter") openRevoke(); });
+    $("adminPass").addEventListener("keydown", (e) => { if (e.key === "Enter") login(); });
+
+    $("togglePassBtn").addEventListener("click", () => {
+      const input = $("adminPass"), show = input.type === "password";
+      input.type = show ? "text" : "password";
+      $("togglePassBtn").textContent = show ? "إخفاء" : "إظهار";
     });
 
-    function verifyAndLoad(pass, isAuto = false) {
-        const btn = document.getElementById('loginBtn');
-        if (!isAuto) { btn.disabled = true; btn.innerText = "جاري التحقق..."; }
+    let t;
+    $("searchBlocked").addEventListener("input", () => { clearTimeout(t); t = setTimeout(renderList, 150); });
 
-        fetch(`${SERVER_URL}/admin/list-blocked`, {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({password: pass})
-        })
-        .then(r => r.json())
-        .then(data => {
-            if (!isAuto) { btn.disabled = false; btn.innerText = "دخول النظام"; }
-            if (data.status === 'success') {
-                CURRENT_PASS = pass;
-                localStorage.setItem("elevaraa_admin_token", pass);
-                document.getElementById('authCard').style.display = 'none';
-                document.getElementById('controlPanel').style.display = 'block';
-                document.getElementById('logoutBtn').style.display = 'inline-block';
-                renderList(data.blocked);
-            } else {
-                localStorage.removeItem("elevaraa_admin_token");
-                CURRENT_PASS = "";
-                document.getElementById('authCard').style.display = 'block';
-                document.getElementById('controlPanel').style.display = 'none';
-                document.getElementById('logoutBtn').style.display = 'none';
-                if (!isAuto) showTopAlert(data.message || 'رمز الدخول غير صالح', 'error');
-            }
-        })
-        .catch(() => {
-            if (!isAuto) {
-                btn.disabled = false;
-                btn.innerText = "دخول النظام";
-                showTopAlert('تعذر الاتصال بالخادم، يرجى المحاولة بعد لحظات', 'error');
-            }
-        });
-    }
+    $("copyNewBtn").addEventListener("click", async () => {
+      const ok = await copyText($("generatedLink").textContent);
+      if (ok) flashText($("copyNewBtn"), "تم النسخ بنجاح"); else topAlert("انسخ الرابط يدوياً من الصندوق.", "info");
+    });
 
-    function loginAdmin() {
-        const pass = document.getElementById('adminPass').value.trim();
-        if (pass) verifyAndLoad(pass, false);
-    }
+    $("modalCancel").addEventListener("click", () => closeModal());
+    $("modalConfirm").addEventListener("click", async () => {
+      if (!state.modal || state.modalBusy) return;
+      const btn = $("modalConfirm"), cancel = $("modalCancel"), label = btn.textContent;
+      state.modalBusy = true;
+      btn.disabled = true;
+      cancel.disabled = true;
+      btn.textContent = "جاري التنفيذ...";
+      try {
+        await state.modal.onConfirm();
+      } finally {
+        state.modalBusy = false;
+        btn.disabled = false;
+        cancel.disabled = false;
+        btn.textContent = label;
+      }
+    });
+    $("confirmModal").addEventListener("click", (e) => { if (e.target.id === "confirmModal") closeModal(); });
+    document.addEventListener("keydown", (e) => { if (!$("confirmModal").hidden) trapFocus(e); });
 
-    function logoutAdmin() {
-        localStorage.removeItem("elevaraa_admin_token");
-        CURRENT_PASS = "";
-        document.getElementById('adminPass').value = '';
-        document.getElementById('authCard').style.display = 'block';
-        document.getElementById('controlPanel').style.display = 'none';
-        document.getElementById('logoutBtn').style.display = 'none';
-    }
+    pingServer();
+    state.pass = store.get();
+    if (state.pass) verifyAndLoad(state.pass, true);
+  }
 
-    function openRevokeModal() {
-        const val = document.getElementById('targetSubInput').value.trim();
-        if (!val) {
-            alert('يرجى وضع الرابط أو المعرف الحالي أولاً.');
-            return;
-        }
-        document.getElementById('confirmModal').style.display = 'flex';
-    }
-
-    function closeRevokeModal() {
-        document.getElementById('confirmModal').style.display = 'none';
-    }
-
-    function executeRevokeAndIssue() {
-        const rawInput = document.getElementById('targetSubInput').value.trim();
-        const subId = extractUUID(rawInput);
-        const confirmBtn = document.getElementById('confirmRevokeBtn');
-
-        if (!subId) {
-            alert('تعذر استخراج معرف الاشتراك، تأكد من صحة الرابط.');
-            closeRevokeModal();
-            return;
-        }
-
-        confirmBtn.disabled = true;
-        confirmBtn.innerText = "Processing...";
-
-        fetch(`${SERVER_URL}/admin/revoke-and-issue`, {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({password: CURRENT_PASS, sub_id: subId})
-        })
-        .then(r => r.json())
-        .then(data => {
-            confirmBtn.disabled = false;
-            confirmBtn.innerText = "Confirm";
-            closeRevokeModal();
-
-            if (data.status === 'success') {
-                document.getElementById('generatedLink').innerText = data.new_link;
-                document.getElementById('resultBox').style.display = 'block';
-
-                navigator.clipboard.writeText(data.new_link).catch(() => {});
-
-                showTopAlert('✓ تم تعطيل الرابط السابق، وإصدار الرابط الجديد ونسخه للحافظة تلقائياً!', 'success');
-                document.getElementById('targetSubInput').value = '';
-                renderList(data.blocked);
-            } else {
-                showTopAlert(data.message || 'حدث خطأ أثناء العملية', 'error');
-            }
-        })
-        .catch(() => {
-            confirmBtn.disabled = false;
-            confirmBtn.innerText = "Confirm";
-            closeRevokeModal();
-            showTopAlert('تعذر الاتصال بالسيرفر', 'error');
-        });
-    }
-
-    function copyGeneratedLink() {
-        const link = document.getElementById('generatedLink').innerText;
-        navigator.clipboard.writeText(link).then(() => {
-            const b = document.getElementById('copyNewBtn');
-            b.innerText = "تم النسخ بنجاح! ✓";
-            b.style.background = "#10b981";
-            setTimeout(() => {
-                b.innerText = "نسخ الرابط مجدداً 📋";
-                b.style.background = "#2563eb";
-            }, 2000);
-        });
-    }
-
-    function unblockSubscription(id) {
-        fetch(`${SERVER_URL}/admin/unblock`, {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({password: CURRENT_PASS, sub_id: id})
-        })
-        .then(r => r.json())
-        .then(data => {
-            if (data.status === 'success') {
-                showTopAlert('تمت استعادة صلاحية الرابط بنجاح', 'success');
-                renderList(data.blocked);
-            }
-        });
-    }
-
-    function renderList(list) {
-        const container = document.getElementById('blockedListContainer');
-        const badge = document.getElementById('countBadge');
-        badge.innerText = `${list ? list.length : 0} معطل`;
-
-        if (!list || list.length === 0) {
-            container.innerHTML = '<p style="color: #64748b; font-size: 13px; text-align: center; padding: 15px;">لا توجد روابط معطلة، جميع الروابط تعمل بكفاءة.</p>';
-            return;
-        }
-
-        let html = '';
-        list.forEach(item => {
-            const id = typeof item === 'object' ? item.id : item;
-            const date = typeof item === 'object' ? item.date : '—';
-            html += `
-                <div class="item-card">
-                    <div class="item-info">
-                        <span class="item-id">${id}</span>
-                        <span class="item-date">تاريخ التعطيل: ${date || '—'}</span>
-                    </div>
-                    <button class="btn-unblock" onclick="unblockSubscription('${id}')">إلغاء الحظر ♻️</button>
-                </div>
-            `;
-        });
-        container.innerHTML = html;
-    }
-
-    function showTopAlert(text, type) {
-        const el = document.getElementById('actionAlert');
-        el.className = `alert alert-${type}`;
-        el.innerText = text;
-        el.style.display = 'block';
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-        setTimeout(() => { el.style.display = 'none'; }, 5000);
-    }
+  document.addEventListener("DOMContentLoaded", init);
+})();
 </script>
-
 </body>
 </html>
