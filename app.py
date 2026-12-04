@@ -1,13 +1,16 @@
-"""Elevaraa Core Unified Server (API Mode for Custom Domain) - hardened build v3.
+"""Elevaraa Core Unified Server (API Mode for Custom Domain) - hardened build v6 (GitHub Sync).
 
 Run in production (single process, many threads, keeps in-memory limiters accurate):
-    gunicorn -w 1 --threads 8 -b 0.0.0.0:$PORT server:app
+    gunicorn -w 1 --threads 8 -b 0.0.0.0:$PORT app:app
 
-IMPORTANT: DATA_DIR must point to a PERSISTENT disk/volume, otherwise data is lost on redeploy.
+Persistent storage on Render Free Tier:
+    Set GITHUB_TOKEN (and optionally GITHUB_REPO, default: hmter25-dotcom/otp-private)
+    so blocked_subs.json and sub_mappings.json survive cold starts and redeploys.
 """
 from __future__ import annotations
 
 import atexit
+import base64
 import copy
 import datetime
 import hashlib
@@ -24,7 +27,7 @@ import threading
 import time
 import uuid
 from collections import defaultdict, deque
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait as futures_wait
 from contextlib import contextmanager
 from dataclasses import dataclass
 from email import message_from_bytes
@@ -104,6 +107,13 @@ class Settings:
     backup_interval: int = 3600        # seconds between automatic snapshots. 0 = disabled
     backup_keep: int = 48              # number of snapshots to keep
 
+    # GitHub persistent sync (empty branch = uses repository's default branch automatically)
+    github_token: str = ""
+    github_repo: str = "hmter25-dotcom/otp-private"
+    github_branch: str = ""
+    github_data_dir: str = "data"
+    github_timeout: int = 10
+
     @classmethod
     def from_env(cls) -> "Settings":
         data_dir = _env("DATA_DIR", ".")
@@ -143,6 +153,11 @@ class Settings:
             imap_max_connections=max(1, _env_int("IMAP_MAX_CONNECTIONS", 4)),
             backup_interval=_env_int("BACKUP_INTERVAL", 3600),
             backup_keep=max(1, _env_int("BACKUP_KEEP", 48)),
+            github_token=_env("GITHUB_TOKEN"),
+            github_repo=_env("GITHUB_REPO", cls.github_repo),
+            github_branch=_env("GITHUB_BRANCH", cls.github_branch),
+            github_data_dir=_env("GITHUB_DATA_DIR", cls.github_data_dir).strip("/"),
+            github_timeout=max(3, _env_int("GITHUB_TIMEOUT", cls.github_timeout)),
         )
 
     @property
@@ -161,6 +176,10 @@ class Settings:
     def youtube_configured(self) -> bool:
         return bool(self.youtube_secret and self.youtube_email and self.youtube_pass)
 
+    @property
+    def github_configured(self) -> bool:
+        return bool(self.github_token and self.github_repo)
+
 
 settings = Settings.from_env()
 Config = settings
@@ -168,7 +187,7 @@ Config = settings
 SUB_ID_PATTERN = re.compile(r"([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})", re.I)
 SAFE_ID_PATTERN = re.compile(r"[a-z0-9-]{1,64}")
 TOKEN_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,64}")
-URL_PATTERN = re.compile(r"(https?://[^\s]+)")
+URL_PATTERN = re.compile(r"(https?://[^\s\"'<>)\]]+)")
 OTP_SUBJECT_PATTERN = re.compile(r"\b(\d{4})\b")
 DISNEY_CODE_PATTERN = re.compile(r"\b\d{6}\b")
 HTML_STYLE_PATTERN = re.compile(r"<(style|script)[^>]*>.*?</\1>", re.I | re.S)
@@ -231,12 +250,22 @@ except Exception:
     log.exception("Failed to register disney_otp blueprint")
 
 
+class RemoteSyncError(RuntimeError):
+    """Raised when persistent GitHub sync fails during an admin write."""
+
+
 def error(message: str, status: int, headers: dict[str, str] | None = None):
     resp = jsonify({"status": "error", "message": message})
     resp.status_code = status
     if headers:
         resp.headers.update(headers)
     return resp
+
+
+@app.errorhandler(RemoteSyncError)
+def _handle_sync_error(exc: RemoteSyncError):
+    log.error("Remote sync error on %s: %s", request.path, exc)
+    return error(str(exc), 502)
 
 
 @app.errorhandler(Exception)
@@ -382,7 +411,128 @@ def admin_required(unauthorized_message: str) -> Callable:
 
 
 # --------------------------------------------------------------------------- #
-# JSON storage (atomic write + .bak copy + auto-restore + dir fsync + read cache)
+# HTTP session + GitHub persistent JSON sync
+# --------------------------------------------------------------------------- #
+def build_http_session() -> requests.Session:
+    session = requests.Session()
+    retry = Retry(total=2, backoff_factor=0.3, status_forcelist=(502, 503, 504))
+    session.mount("https://", HTTPAdapter(max_retries=retry, pool_maxsize=10))
+    return session
+
+
+http = build_http_session()
+
+
+class GitHubFileSync:
+    """Stores JSON files inside a private GitHub repo via Contents API."""
+
+    def __init__(self, cfg: Settings):
+        self.token = cfg.github_token
+        self.repo = cfg.github_repo
+        self.branch = cfg.github_branch
+        self.base_dir = cfg.github_data_dir
+        self.timeout = cfg.github_timeout
+        self._session = build_http_session()
+
+    @property
+    def enabled(self) -> bool:
+        return bool(self.token and self.repo)
+
+    def _headers(self) -> dict[str, str]:
+        return {
+            "Authorization": f"Bearer {self.token}",
+            "Accept": "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28",
+            "User-Agent": "Elevaraa-Core-Sync",
+        }
+
+    def remote_path(self, filename: str) -> str:
+        return f"{self.base_dir}/{filename}" if self.base_dir else filename
+
+    def _url(self, path: str) -> str:
+        return f"https://api.github.com/repos/{self.repo}/contents/{path}"
+
+    def pull(self, path: str) -> tuple[Any | None, str | None, bool]:
+        """Returns (data_or_none, sha_or_none, reachable)."""
+        if not self.enabled:
+            return None, None, False
+        params = {"ref": self.branch} if self.branch else None
+        try:
+            resp = self._session.get(
+                self._url(path), headers=self._headers(), params=params, timeout=self.timeout
+            )
+        except requests.RequestException:
+            log.warning("GitHub pull network error for %s", path, exc_info=True)
+            return None, None, False
+
+        if resp.status_code == 404:
+            # 404 means either file not yet created, empty repo, or bad repo/token without access
+            return None, None, True
+        if resp.status_code != 200:
+            log.error("GitHub pull failed for %s: status=%s", path, resp.status_code)
+            return None, None, False
+
+        try:
+            payload = resp.json()
+            sha = payload.get("sha")
+            raw_b64 = payload.get("content", "")
+            content = base64.b64decode(raw_b64).decode("utf-8")
+            return json.loads(content), sha, True
+        except Exception:
+            log.exception("GitHub pull decode failed for %s", path)
+            return None, None, False
+
+    def push(self, path: str, data: Any, sha: str | None, message: str) -> tuple[bool, str | None, str]:
+        """Returns (ok, new_sha, error_message)."""
+        if not self.enabled:
+            return True, sha, ""
+        encoded = base64.b64encode(
+            json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8")
+        ).decode("ascii")
+
+        def _put(use_sha: str | None, include_branch: bool = True) -> requests.Response:
+            body: dict[str, Any] = {"message": message, "content": encoded}
+            if include_branch and self.branch:
+                body["branch"] = self.branch
+            if use_sha:
+                body["sha"] = use_sha
+            return self._session.put(
+                self._url(path), headers=self._headers(), json=body, timeout=self.timeout
+            )
+
+        try:
+            resp = _put(sha, include_branch=True)
+            if resp.status_code in (404, 409, 422):
+                # Refresh SHA in case file already exists or changed remotely, or handle empty repo
+                _, latest_sha, reached = self.pull(path)
+                if reached and latest_sha and latest_sha != sha:
+                    resp = _put(latest_sha, include_branch=True)
+                elif resp.status_code in (404, 422) and not sha and self.branch:
+                    resp = _put(None, include_branch=False)
+        except requests.RequestException:
+            log.exception("GitHub push network error for %s", path)
+            return False, sha, "تعذر الاتصال بـ GitHub للحفظ الدائم، حاول مرة أخرى."
+
+        if resp.status_code in (200, 201):
+            try:
+                new_sha = resp.json().get("content", {}).get("sha") or sha
+            except ValueError:
+                new_sha = sha
+            return True, new_sha, ""
+
+        log.error("GitHub push failed for %s: status=%s body=%s", path, resp.status_code, resp.text[:250])
+        if resp.status_code in (401, 403):
+            return False, sha, "فشل الحفظ الدائم في GitHub: تحقق من صلاحية GITHUB_TOKEN (Contents: Read and write)."
+        if resp.status_code == 404:
+            return False, sha, "تعذر الوصول للمستودع في GitHub: تأكد من اسم GITHUB_REPO وصلاحية GITHUB_TOKEN عليه."
+        return False, sha, f"فشل الحفظ الدائم في GitHub (رمز {resp.status_code})."
+
+
+github_sync = GitHubFileSync(settings)
+
+
+# --------------------------------------------------------------------------- #
+# JSON storage (atomic write + .bak copy + GitHub sync + read cache)
 # --------------------------------------------------------------------------- #
 def _fsync_dir(directory: str) -> None:
     if os.name == "nt":
@@ -415,14 +565,25 @@ def _cleanup_stale_tmp(directory: str) -> None:
 
 
 class JsonStore:
-    def __init__(self, path: str, default: Any):
+    def __init__(self, path: str, default: Any, remote_name: str | None = None):
         self.path, self.default, self._lock = path, default, threading.Lock()
+        self.remote_name = remote_name
+        self.remote_path = github_sync.remote_path(remote_name) if remote_name else None
+        self._remote_sha: str | None = None
+        self._remote_synced: bool = False
+        self._last_sync_attempt: float = 0.0
         self._cache: tuple[tuple, Any] | None = None
         self._cache_lock = threading.Lock()
 
     @property
     def bak_path(self) -> str:
         return f"{self.path}.bak"
+
+    @property
+    def is_remote_synced(self) -> bool:
+        if not (github_sync.enabled and self.remote_path):
+            return True
+        return self._remote_synced
 
     @contextmanager
     def _guard(self) -> Iterator[None]:
@@ -466,7 +627,7 @@ class JsonStore:
             return None
         log.error("Store %s restored from %s", self.path, self.bak_path)
         try:
-            self._write(data, make_backup=False)
+            self._write_local(data, make_backup=False)
         except Exception:
             log.exception("Could not rewrite restored store %s", self.path)
         return data
@@ -477,18 +638,15 @@ class JsonStore:
         except FileNotFoundError:
             pass
         except ValueError:
-            # Only genuinely corrupt content is quarantined (JSON errors, wrong type).
             log.exception("Corrupt data in %s", self.path)
             self._quarantine()
         except OSError:
-            # Transient I/O problem (permissions, fd exhaustion...): never move or
-            # overwrite good data because of it - fail this request instead.
             log.exception("I/O error reading %s", self.path)
             raise
         restored = self._restore_backup()
         return restored if restored is not None else copy.deepcopy(self.default)
 
-    def _write(self, data: Any, make_backup: bool = True) -> None:
+    def _write_local(self, data: Any, make_backup: bool = True) -> None:
         directory = os.path.dirname(os.path.abspath(self.path)) or "."
         tmp_name = None
         try:
@@ -506,6 +664,9 @@ class JsonStore:
                     log.exception("Could not refresh backup for %s", self.path)
             os.replace(tmp_name, self.path)
             _fsync_dir(directory)
+            sig = self._signature()
+            with self._cache_lock:
+                self._cache = (sig, copy.deepcopy(data)) if sig else None
         except Exception:
             log.exception("Failed writing %s", self.path)
             if tmp_name:
@@ -515,7 +676,78 @@ class JsonStore:
                     pass
             raise
 
+    def _sync_from_remote_locked(self, force: bool = False) -> bool:
+        if not (github_sync.enabled and self.remote_path):
+            return True
+        if self._remote_synced and not force:
+            return True
+        now = time.monotonic()
+        if not force and (now - self._last_sync_attempt) < 30:
+            return False
+        self._last_sync_attempt = now
+
+        data, sha, reached = github_sync.pull(self.remote_path)
+        if not reached:
+            return False
+        self._remote_sha = sha
+        self._remote_synced = True
+        if data is not None:
+            if isinstance(data, type(self.default)):
+                self._write_local(data, make_backup=False)
+                log.info("Synced %s from GitHub (%s)", self.remote_name, settings.github_repo)
+            else:
+                log.warning("Ignoring remote %s due to unexpected JSON type", self.remote_path)
+        return True
+
+    def _ensure_synced_for_write_locked(self) -> None:
+        """Prevent overwriting remote data with an unsynced empty local file."""
+        if not (github_sync.enabled and self.remote_path):
+            return
+        if not self._remote_synced and not self._sync_from_remote_locked(force=True):
+            raise RemoteSyncError("تعذر مزامنة البيانات الحالية من GitHub قبل الحفظ، أعد المحاولة بعد لحظات.")
+
+    def _push_remote_locked(self, data: Any) -> None:
+        if not (github_sync.enabled and self.remote_path):
+            return
+        ok, new_sha, err_msg = github_sync.push(
+            self.remote_path, data, self._remote_sha, f"Sync {self.remote_name}"
+        )
+        if not ok:
+            raise RemoteSyncError(err_msg)
+        self._remote_sha = new_sha
+        self._remote_synced = True
+
+    def _commit_locked(self, data: Any, previous: Any) -> None:
+        """Write locally, then push. Skip if nothing changed. Roll back local
+        file if remote push fails so reported errors never leave partial state."""
+        if data == previous and os.path.exists(self.path) and self.is_remote_synced:
+            return
+        self._write_local(data)
+        try:
+            self._push_remote_locked(data)
+        except RemoteSyncError:
+            try:
+                self._write_local(previous, make_backup=False)
+            except Exception:
+                log.exception("Rollback of %s failed after remote sync error", self.path)
+            raise
+
+    def sync_from_remote(self, force: bool = False) -> bool:
+        if not (github_sync.enabled and self.remote_path):
+            return True
+        with self._guard():
+            return self._sync_from_remote_locked(force=force)
+
+    def push_current_to_remote(self) -> None:
+        if not (github_sync.enabled and self.remote_path):
+            return
+        with self._guard():
+            self._ensure_synced_for_write_locked()
+            self._push_remote_locked(self._read())
+
     def load(self) -> Any:
+        if github_sync.enabled and self.remote_path and not self._remote_synced:
+            self.sync_from_remote(force=False)
         sig = self._signature()
         if sig is not None:
             with self._cache_lock:
@@ -530,14 +762,18 @@ class JsonStore:
 
     def save(self, data: Any) -> None:
         with self._guard():
-            self._write(data)
+            self._ensure_synced_for_write_locked()
+            previous = self._read()
+            self._commit_locked(data, previous)
 
     @contextmanager
     def transaction(self) -> Iterator[Any]:
         with self._guard():
+            self._ensure_synced_for_write_locked()
             data = self._read()
+            previous = copy.deepcopy(data)
             yield data  # an exception here skips the write -> no partial state
-            self._write(data)
+            self._commit_locked(data, previous)
 
     def snapshot_to(self, dest_dir: str) -> None:
         with self._guard():
@@ -545,7 +781,8 @@ class JsonStore:
                 shutil.copy2(self.path, os.path.join(dest_dir, os.path.basename(self.path)))
 
 
-blocked_store, mappings_store = JsonStore(settings.blocklist_file, []), JsonStore(settings.mapping_file, {})
+blocked_store = JsonStore(settings.blocklist_file, [], remote_name="blocked_subs.json")
+mappings_store = JsonStore(settings.mapping_file, {}, remote_name="sub_mappings.json")
 
 
 def load_blocked() -> list:
@@ -654,7 +891,6 @@ def snapshot_data() -> str | None:
                         dst.close()
                 finally:
                     src.close()
-            # Publish only complete snapshots (a crash mid-way never leaves a half-snapshot).
             if os.path.exists(final):
                 shutil.rmtree(final, ignore_errors=True)
             os.replace(staging, final)
@@ -741,16 +977,6 @@ def decode_subject(raw_subject: Any) -> str:
     return "".join(out)
 
 
-def build_http_session() -> requests.Session:
-    session = requests.Session()
-    retry = Retry(total=2, backoff_factor=0.3, status_forcelist=(502, 503, 504))
-    session.mount("https://", HTTPAdapter(max_retries=retry, pool_maxsize=10))
-    return session
-
-
-http = build_http_session()
-
-
 def _decode_part(part: Message) -> str:
     payload = part.get_payload(decode=True)
     if not payload:
@@ -825,7 +1051,6 @@ def _cached_osn_otp() -> str | None:
             with imap_session(settings.email_account, settings.email_password) as mail:
                 value = find_osn_otp(mail)
         except IMAP_ERRORS:
-            # negative-cache failures so a dead IMAP doesn't stall every request
             _otp_cache.update(value=None, ts=time.monotonic())
             raise
         _otp_cache.update(value=value, ts=time.monotonic())
@@ -903,14 +1128,19 @@ def get_netflix():
         "user-agent": "Mozilla/5.0",
         "x-api-key": bk,
     }
-    wait = settings.netflix_timeout * 3 + 2
+    deadline = settings.netflix_timeout * 3 + 2
     futures = [(ep, _netflix_pool.submit(_fetch_netflix, ep, headers)) for ep in NETFLIX_ENDPOINTS]
+    done, pending = futures_wait([f for _, f in futures], timeout=deadline)
+    for future in pending:
+        future.cancel()
     for ep, future in futures:
+        if future not in done:
+            log.warning("Netflix endpoint %s timed out", ep.path)
+            continue
         try:
-            out = future.result(timeout=wait)
+            out = future.result()
         except Exception:
-            future.cancel()  # don't leave queued work running for a request that gave up
-            log.warning("Netflix endpoint %s timed out or crashed", ep.path, exc_info=True)
+            log.warning("Netflix endpoint %s crashed", ep.path, exc_info=True)
             continue
         if out:
             result[ep.key] = out["code"]
@@ -972,6 +1202,8 @@ def fetch_disney_code():
 # --------------------------------------------------------------------------- #
 @app.route("/api/yt/<token>", methods=["GET"])
 def youtube_magic_link_api(token: str):
+    if request.method == "HEAD":
+        return ("", 204)
     if not settings.youtube_configured:
         return error("الخدمة غير مفعّلة", 503)
     ip = client_ip()
@@ -1025,11 +1257,11 @@ def admin_revoke_and_issue(data: dict):
         return error("الرابط مطلوب", 400)
     new_sub_id = str(uuid.uuid4())
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %I:%M %p")
-    # Order matters: the mapping is written first. If the second write failed, the worst
-    # case is an unused mapping - never a blocked link with no replacement issued.
-    with mappings_store.transaction() as mappings, blocked_store.transaction() as blocked:
+    # Write mapping first so a replacement is always valid before blocking the old ID.
+    with mappings_store.transaction() as mappings:
         original_target = mappings.get(current_sub, current_sub)
         mappings[new_sub_id] = original_target
+    with blocked_store.transaction() as blocked:
         blocked[:] = [b for b in blocked if blocked_id(b) != current_sub]
         blocked.insert(0, {"id": current_sub, "date": stamp})
     return jsonify({
@@ -1037,6 +1269,7 @@ def admin_revoke_and_issue(data: dict):
         "new_sub_id": new_sub_id,
         "new_link": f"{settings.otp_link_base}{new_sub_id}",
         "blocked": blocked,
+        "synced": settings.github_configured,
     })
 
 
@@ -1044,35 +1277,48 @@ def admin_revoke_and_issue(data: dict):
 @admin_required("غير مصرح")
 def admin_unblock(data: dict):
     target_id = clean_sub_id(data.get("sub_id", ""))
-    if not target_id:
+    if not target_id or not SAFE_ID_PATTERN.fullmatch(target_id):
         return error("الرابط مطلوب", 400)
     with blocked_store.transaction() as blocked:
         blocked[:] = [b for b in blocked if blocked_id(b) != target_id]
-    return jsonify({"status": "success", "message": "تمت استعادة الصلاحية", "blocked": blocked})
+    return jsonify({
+        "status": "success",
+        "message": "تمت استعادة الصلاحية",
+        "blocked": blocked,
+        "synced": settings.github_configured,
+    })
 
 
 @app.route("/admin/list-blocked", methods=["POST"])
 @admin_required("رمز المرور غير صحيح")
 def admin_list_blocked(data: dict):
-    return jsonify({"status": "success", "blocked": load_blocked()})
+    return jsonify({"status": "success", "blocked": load_blocked(), "synced": settings.github_configured})
 
 
 @app.route("/admin/backup", methods=["POST"])
 @admin_required("غير مصرح")
 def admin_backup(data: dict):
+    if settings.github_configured:
+        mappings_store.push_current_to_remote()
+        blocked_store.push_current_to_remote()
     name = snapshot_data()
     if not name:
         return error("فشل النسخ الاحتياطي", 500)
-    return jsonify({"status": "success", "snapshot": name})
+    return jsonify({"status": "success", "snapshot": name, "synced": settings.github_configured})
 
 
 @app.route("/", methods=["GET"])
 def health_check():
-    return jsonify({"status": "active", "service": "Elevaraa Core Unified API"})
+    return jsonify({
+        "status": "active",
+        "service": "Elevaraa Core Unified API",
+        "github_sync": settings.github_configured,
+        "github_synced": mappings_store.is_remote_synced and blocked_store.is_remote_synced,
+    })
 
 
 # --------------------------------------------------------------------------- #
-# Startup diagnostics
+# Startup diagnostics & initial GitHub sync
 # --------------------------------------------------------------------------- #
 def _startup_checks() -> None:
     for name, ok in (
@@ -1085,10 +1331,19 @@ def _startup_checks() -> None:
         log.warning("ALLOWED_ORIGINS is '*'. Restrict it to your frontend domain in production.")
     if settings.admin_configured and len(settings.admin_password) < 12:
         log.warning("ADMIN_PASSWORD is short; use at least 12 characters.")
+    if _env_int("WEB_CONCURRENCY", 1) > 1:
+        log.warning(
+            "WEB_CONCURRENCY > 1: rate limiters, OTP cache and the Telegram watcher are per-process. "
+            "Run gunicorn with -w 1 and --threads instead."
+        )
     if not os.access(settings.data_dir, os.W_OK):
         log.error("DATA_DIR %s is not writable - data will NOT be saved!", settings.data_dir)
-    if settings.data_dir in (".", ""):
-        log.warning("DATA_DIR is the working directory. Use a persistent volume to avoid data loss on redeploy.")
+    if settings.github_configured:
+        log.info("GitHub sync enabled -> %s (branch: %s)", settings.github_repo, settings.github_branch or "default")
+        mappings_store.sync_from_remote(force=True)
+        blocked_store.sync_from_remote(force=True)
+    elif settings.data_dir in (".", ""):
+        log.warning("GITHUB_TOKEN not set and DATA_DIR is ephemeral; data will be lost on restart.")
     _cleanup_stale_tmp(settings.data_dir)
 
 
