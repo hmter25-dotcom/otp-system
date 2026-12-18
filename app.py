@@ -1,11 +1,14 @@
-"""Elevaraa Core Unified Server (API Mode for Custom Domain) - hardened build v6 (GitHub Sync).
+"""Elevaraa Core Unified Server (API Mode for Custom Domain) - hardened build v8.1 (GitHub Sync + Unlimited Public + Netflix Cache).
 
-Run in production (single process, many threads, keeps in-memory limiters accurate):
+Run in production (single process, many threads, keeps in-memory caches accurate):
     gunicorn -w 1 --threads 8 -b 0.0.0.0:$PORT app:app
 
 Persistent storage on Render Free Tier:
-    Set GITHUB_TOKEN (and optionally GITHUB_REPO, default: hmter25-dotcom/otp-private)
+    Set GITHUB_TOKEN (and optionally GITHUB_REPO, default: hmter25-dotcom/otp-system)
     so blocked_subs.json and sub_mappings.json survive cold starts and redeploys.
+
+Optional env:
+    TRUST_CF_IP=0   -> ignore the CF-Connecting-IP header (use it only behind Cloudflare).
 """
 from __future__ import annotations
 
@@ -92,14 +95,17 @@ class Settings:
     backup_dir: str = "backups"
     netflix_api: str = "https://tv.ostories.me/api/dealer-subscriptions"
     netflix_timeout: int = 4
+    netflix_cache_ttl: int = 5         # seconds; coalesces concurrent polling per subscription
+    netflix_stale_ttl: int = 60        # seconds; fallback to last good data on brief upstream hiccup
 
     otp_link_base: str = "https://elevara1.shop/otp.netflix/?subscriptionId="
     yt_link_base: str = "https://elevara1.shop/yt/?token="
 
     allowed_origins: tuple[str, ...] = ("*",)
     trust_proxy: bool = True
+    trust_cf_ip: bool = True           # honour CF-Connecting-IP (set TRUST_CF_IP=0 when not behind Cloudflare)
 
-    rate_limit_per_min: int = 120      # public endpoints, per IP. 0 = disabled
+    rate_limit_per_min: int = 0        # 0 = disabled (no customer rate limits)
     otp_max_age: int = 600             # seconds; ignore OTP emails older than this. 0 = no check
     otp_cache_ttl: int = 2             # seconds; coalesces polling into one IMAP hit
     imap_max_connections: int = 4      # concurrent IMAP sessions per process
@@ -109,7 +115,7 @@ class Settings:
 
     # GitHub persistent sync (empty branch = uses repository's default branch automatically)
     github_token: str = ""
-    github_repo: str = "hmter25-dotcom/otp-private"
+    github_repo: str = "hmter25-dotcom/otp-system"
     github_branch: str = ""
     github_data_dir: str = "data"
     github_timeout: int = 10
@@ -143,11 +149,14 @@ class Settings:
             youtube_db=os.path.join(data_dir, "youtube_links.db"),
             backup_dir=backup_dir,
             netflix_timeout=_env_int("NETFLIX_TIMEOUT", 4),
+            netflix_cache_ttl=max(0, _env_int("NETFLIX_CACHE_TTL", 5)),
+            netflix_stale_ttl=max(0, _env_int("NETFLIX_STALE_TTL", 60)),
             otp_link_base=_env("OTP_LINK_BASE", cls.otp_link_base),
             yt_link_base=_env("YT_LINK_BASE", cls.yt_link_base),
             allowed_origins=origins or ("*",),
             trust_proxy=_env("TRUST_PROXY", "1") != "0",
-            rate_limit_per_min=_env_int("RATE_LIMIT_PER_MIN", 120),
+            trust_cf_ip=_env("TRUST_CF_IP", "1") != "0",
+            rate_limit_per_min=_env_int("RATE_LIMIT_PER_MIN", 0),
             otp_max_age=_env_int("OTP_MAX_AGE", 600),
             otp_cache_ttl=_env_int("OTP_CACHE_TTL", 2),
             imap_max_connections=max(1, _env_int("IMAP_MAX_CONNECTIONS", 4)),
@@ -182,7 +191,7 @@ class Settings:
 
 
 settings = Settings.from_env()
-Config = settings
+Config = settings  # backwards-compatible alias used by other modules
 
 SUB_ID_PATTERN = re.compile(r"([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})", re.I)
 SAFE_ID_PATTERN = re.compile(r"[a-z0-9-]{1,64}")
@@ -271,7 +280,9 @@ def _handle_sync_error(exc: RemoteSyncError):
 @app.errorhandler(Exception)
 def _handle_exception(exc: Exception):
     if isinstance(exc, HTTPException):
-        return error(exc.name, exc.code or 500)
+        # Keep protocol-relevant headers (e.g. Allow on 405) without clobbering the JSON content-type.
+        extra = {k: v for k, v in exc.get_headers() if k in ("Allow", "Retry-After")}
+        return error(exc.name, exc.code or 500, extra)
     log.exception("Unhandled error on %s %s", request.method, request.path)
     return error("Internal server error", 500)
 
@@ -345,12 +356,17 @@ class SlidingWindowLimiter:
             self._events.pop(key, None)
 
 
-FailureLimiter = SlidingWindowLimiter
+FailureLimiter = SlidingWindowLimiter  # backwards-compatible alias
 admin_limiter = SlidingWindowLimiter(max_events=10, window_seconds=300)
 yt_limiter = SlidingWindowLimiter(max_events=30, window_seconds=600)
 
 
 def client_ip() -> str:
+    """Best-effort real client IP."""
+    if settings.trust_cf_ip:
+        cf_ip = request.headers.get("CF-Connecting-IP", "").strip()
+        if cf_ip:
+            return cf_ip
     return request.remote_addr or "unknown"
 
 
@@ -413,18 +429,25 @@ def admin_required(unauthorized_message: str) -> Callable:
 # --------------------------------------------------------------------------- #
 # HTTP session + GitHub persistent JSON sync
 # --------------------------------------------------------------------------- #
-def build_http_session() -> requests.Session:
+def build_http_session(retry_reads: bool = True) -> requests.Session:
+    """retry_reads=False stops urllib3 from re-sending a request after a read timeout,
+    so the configured timeout is the real worst-case latency."""
     session = requests.Session()
-    retry = Retry(total=2, backoff_factor=0.3, status_forcelist=(502, 503, 504))
-    session.mount("https://", HTTPAdapter(max_retries=retry, pool_maxsize=10))
+    retry = Retry(
+        total=2,
+        backoff_factor=0.3,
+        status_forcelist=(502, 503, 504),
+        read=None if retry_reads else 0,
+    )
+    session.mount("https://", HTTPAdapter(max_retries=retry, pool_connections=20, pool_maxsize=40))
     return session
 
 
-http = build_http_session()
+http = build_http_session(retry_reads=False)
 
 
 class GitHubFileSync:
-    """Stores JSON files inside a private GitHub repo via Contents API."""
+    """Stores JSON files inside a GitHub repo via Contents API."""
 
     def __init__(self, cfg: Settings):
         self.token = cfg.github_token
@@ -466,7 +489,6 @@ class GitHubFileSync:
             return None, None, False
 
         if resp.status_code == 404:
-            # 404 means either file not yet created, empty repo, or bad repo/token without access
             return None, None, True
         if resp.status_code != 200:
             log.error("GitHub pull failed for %s: status=%s", path, resp.status_code)
@@ -503,7 +525,6 @@ class GitHubFileSync:
         try:
             resp = _put(sha, include_branch=True)
             if resp.status_code in (404, 409, 422):
-                # Refresh SHA in case file already exists or changed remotely, or handle empty repo
                 _, latest_sha, reached = self.pull(path)
                 if reached and latest_sha and latest_sha != sha:
                     resp = _put(latest_sha, include_branch=True)
@@ -1017,7 +1038,9 @@ def find_osn_otp(mail: IMAP4_SSL) -> str | None:
     st, _ = mail.select("INBOX", readonly=True)
     if st != "OK":
         return None
-    st, data = mail.search(None, "ALL")
+    st, data = mail.search(None, '(FROM "osn")')
+    if st != "OK":
+        st, data = mail.search(None, "ALL")
     if st != "OK" or not data or not data[0]:
         return None
     for msg_id in reversed(data[0].split()[-OSN_SCAN_LIMIT:]):
@@ -1072,14 +1095,14 @@ def get_otp():
 
 
 # --------------------------------------------------------------------------- #
-# Netflix
+# Netflix (with per-subscription TTL cache + concurrent request coalescing)
 # --------------------------------------------------------------------------- #
 @dataclass(frozen=True)
 class NetflixEndpoint:
     key: str
     path: str
-    code_fields: tuple
-    email_fields: tuple
+    code_fields: tuple[str, ...]
+    email_fields: tuple[str, ...]
 
 
 NETFLIX_ENDPOINTS = (
@@ -1087,8 +1110,28 @@ NETFLIX_ENDPOINTS = (
     NetflixEndpoint("temp_code", "temp-code", ("code", "tempCode"), ("email",)),
     NetflixEndpoint("login_code", "login-verification-code", ("code", "loginVerificationCode", "url"), ("email",)),
 )
-_netflix_pool = ThreadPoolExecutor(max_workers=12, thread_name_prefix="netflix")
+_netflix_pool = ThreadPoolExecutor(max_workers=32, thread_name_prefix="netflix")
 atexit.register(_netflix_pool.shutdown, wait=False)
+
+# Cache entry: bk -> (fetched_at, valid_until, payload)
+_netflix_cache: dict[str, tuple[float, float, dict[str, Any]]] = {}
+_netflix_inflight: dict[str, threading.Event] = {}
+_netflix_cache_lock = threading.Lock()
+_NETFLIX_CACHE_MAX = 500
+
+
+def _empty_netflix_result() -> dict[str, Any]:
+    return {
+        "status": "success", "email": None, "signin_code": None,
+        "temp_code": None, "login_code": None, "approval_url": None,
+    }
+
+
+def _has_netflix_data(res: dict[str, Any]) -> bool:
+    return bool(
+        res.get("email") or res.get("signin_code") or res.get("temp_code")
+        or res.get("login_code") or res.get("approval_url")
+    )
 
 
 def _fetch_netflix(ep: NetflixEndpoint, headers: dict) -> dict | None:
@@ -1108,27 +1151,15 @@ def _fetch_netflix(ep: NetflixEndpoint, headers: dict) -> dict | None:
         return None
 
 
-@app.route("/get-netflix", methods=["GET"])
-@rate_limited(netflix_rl)
-def get_netflix():
-    sub_id = clean_sub_id(request.args.get("sub_id"))
-    if not sub_id or not SAFE_ID_PATTERN.fullmatch(sub_id):
-        return error("Invalid ID", 400)
-    if sub_id in {blocked_id(b) for b in load_blocked()}:
-        return jsonify({"status": "blocked", "message": "انتهت صلاحية هذا الرابط."}), 403
-
-    bk = str(load_mappings().get(sub_id, sub_id))
-    result: dict[str, Any] = {
-        "status": "success", "email": None, "signin_code": None,
-        "temp_code": None, "login_code": None, "approval_url": None,
-    }
+def _query_netflix_upstream(bk: str) -> dict[str, Any]:
+    result = _empty_netflix_result()
     headers = {
         "accept": "application/json",
         "referer": f"https://tv.ostories.me/?subscriptionId={bk}",
         "user-agent": "Mozilla/5.0",
         "x-api-key": bk,
     }
-    deadline = settings.netflix_timeout * 3 + 2
+    deadline = settings.netflix_timeout * 2 + 2
     futures = [(ep, _netflix_pool.submit(_fetch_netflix, ep, headers)) for ep in NETFLIX_ENDPOINTS]
     done, pending = futures_wait([f for _, f in futures], timeout=deadline)
     for future in pending:
@@ -1150,7 +1181,69 @@ def get_netflix():
         match = URL_PATTERN.search(str(result.get(key) or ""))
         if match:
             result["approval_url"] = match.group(1)
-    return jsonify(result)
+    return result
+
+
+def _get_netflix_cached(bk: str) -> dict[str, Any]:
+    ttl = settings.netflix_cache_ttl
+    if ttl <= 0:
+        return _query_netflix_upstream(bk)
+
+    now = time.monotonic()
+    with _netflix_cache_lock:
+        cached = _netflix_cache.get(bk)
+        if cached and now < cached[1]:
+            return copy.deepcopy(cached[2])
+        inflight = _netflix_inflight.get(bk)
+        if inflight is None:
+            inflight = threading.Event()
+            _netflix_inflight[bk] = inflight
+            is_owner = True
+        else:
+            is_owner = False
+
+    if not is_owner:
+        inflight.wait(timeout=settings.netflix_timeout * 2 + 3)
+        with _netflix_cache_lock:
+            cached = _netflix_cache.get(bk)
+            if cached:
+                return copy.deepcopy(cached[2])
+        return _empty_netflix_result()
+
+    try:
+        result = _query_netflix_upstream(bk)
+        done_at = time.monotonic()
+        with _netflix_cache_lock:
+            if len(_netflix_cache) >= _NETFLIX_CACHE_MAX:
+                oldest = sorted(_netflix_cache.items(), key=lambda kv: kv[1][1])[:100]
+                for k, _ in oldest:
+                    _netflix_cache.pop(k, None)
+            if _has_netflix_data(result):
+                _netflix_cache[bk] = (done_at, done_at + ttl, copy.deepcopy(result))
+                return result
+            prev = _netflix_cache.get(bk)
+            if prev and _has_netflix_data(prev[2]) and (done_at - prev[0]) < settings.netflix_stale_ttl:
+                _netflix_cache[bk] = (prev[0], done_at + 3, prev[2])
+                return copy.deepcopy(prev[2])
+            _netflix_cache[bk] = (done_at, done_at + 2, copy.deepcopy(result))
+            return result
+    finally:
+        with _netflix_cache_lock:
+            _netflix_inflight.pop(bk, None)
+            inflight.set()
+
+
+@app.route("/get-netflix", methods=["GET"])
+@rate_limited(netflix_rl)
+def get_netflix():
+    sub_id = clean_sub_id(request.args.get("sub_id"))
+    if not sub_id or not SAFE_ID_PATTERN.fullmatch(sub_id):
+        return error("Invalid ID", 400)
+    if sub_id in {blocked_id(b) for b in load_blocked()}:
+        return jsonify({"status": "blocked", "message": "انتهت صلاحية هذا الرابط."}), 403
+
+    bk = str(load_mappings().get(sub_id, sub_id))
+    return jsonify(_get_netflix_cached(bk))
 
 
 # --------------------------------------------------------------------------- #
