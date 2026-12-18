@@ -15,6 +15,7 @@
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Tajawal', system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif; }
         [hidden] { display: none !important; }
+        html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
         body {
             background: #070b14;
             color: #ffffff;
@@ -49,18 +50,23 @@
         .code-box { width: 44px; height: 50px; background: #070b14; border: 1px solid #1e293b; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 800; color: #38bdf8; }
         .code-note { font-size: 12px; word-break: break-all; color: #34d399; padding: 8px; text-align: center; direction: rtl; }
 
-        .status { font-size: 13px; text-align: center; color: #fbbf24; margin-bottom: 16px; }
+        .status { font-size: 13px; text-align: center; color: #fbbf24; margin-bottom: 14px; line-height: 1.6; }
 
-        .btn { width: 100%; min-height: 46px; padding: 13px; border-radius: 12px; border: none; font-size: 14px; font-weight: 700; cursor: pointer; transition: background-color 0.25s; }
+        .btn { width: 100%; min-height: 46px; padding: 13px; border-radius: 12px; border: none; font-size: 14px; font-weight: 700; cursor: pointer; transition: background-color 0.25s, opacity 0.2s; }
         .btn:focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
         .btn-blue { background: #2563eb; color: #fff; }
-        .btn-blue:hover { background: #1d4ed8; }
+        .btn-blue:hover:not(:disabled) { background: #1d4ed8; }
         .btn-green { background: #059669; color: #fff; text-decoration: none; display: flex; justify-content: center; align-items: center; }
         .btn-green:hover { background: #047857; }
+        .btn-refresh { background: #1e293b; color: #e2e8f0; border: 1px solid rgba(255,255,255,0.1); margin-bottom: 16px; }
+        .btn-refresh:hover:not(:disabled) { background: #334155; }
 
         .blocked-screen { text-align: center; padding: 40px 20px; background: #0f172a; border-radius: 20px; border: 1px solid #ef4444; }
         .blocked-screen h2 { color: #f87171; margin-bottom: 10px; font-size: 20px; }
         .blocked-screen p { color: #94a3b8; font-size: 14px; line-height: 1.7; }
+
+        .noscript { text-align: center; color: #fbbf24; font-size: 14px; line-height: 1.7; padding: 20px; }
 
         @media (max-width: 360px) { .code-box { width: 38px; height: 46px; font-size: 18px; } }
         @media (prefers-reduced-motion: reduce) { .btn { transition: none; } }
@@ -70,18 +76,21 @@
 
 <div class="container">
     <div class="brand-header">
-        <img src="../9a908a4b-668e-4fc8-8718-a8818453410e.jpeg" alt="Logo" height="50" decoding="async" onerror="this.style.display='none'">
-        <img src="../e609dc1a-c899-4d45-8724-8bedeb033422.jpeg" alt="Logo" height="50" decoding="async" onerror="this.style.display='none'">
+        <img src="../9a908a4b-668e-4fc8-8718-a8818453410e.jpeg" alt="Logo" height="50" decoding="async">
+        <img src="../e609dc1a-c899-4d45-8724-8bedeb033422.jpeg" alt="Logo" height="50" decoding="async">
     </div>
+
+    <noscript><p class="noscript">يلزم تفعيل JavaScript لعرض الأكواد.</p></noscript>
 
     <div id="contentArea">
         <!-- البريد الإلكتروني -->
         <div class="card">
             <div class="card-header">✉️ بيانات الحساب (Email)</div>
             <div class="val-display" id="emailVal">جاري جلب البيانات...</div>
-            <button type="button" class="btn btn-blue" id="btnEmail">نسخ البريد</button>
+            <button type="button" class="btn btn-blue" id="btnEmail" aria-live="polite">نسخ البريد</button>
         </div>
 
+        <button type="button" class="btn btn-refresh" id="btnRefresh">🔄 تحديث الأكواد الآن</button>
         <p class="status" id="statusMsg" role="status" aria-live="polite" hidden></p>
 
         <!-- رابط الموافقة -->
@@ -95,21 +104,21 @@
         <div class="card card--signin">
             <div class="card-header">🔒 رمز الدخول (Sign-In Code)</div>
             <div class="code-boxes" id="signInBoxes" role="img" aria-label="لا يوجد رمز"></div>
-            <button type="button" class="btn btn-blue" id="btnSignIn">نسخ الرمز</button>
+            <button type="button" class="btn btn-blue" id="btnSignIn" aria-live="polite">نسخ الرمز</button>
         </div>
 
         <!-- رمز مؤقت -->
         <div class="card card--temp">
             <div class="card-header">⏱️ رمز مؤقت (Temporary Code)</div>
             <div class="code-boxes" id="tempBoxes" role="img" aria-label="لا يوجد رمز"></div>
-            <button type="button" class="btn btn-blue" id="btnTemp">نسخ الرمز</button>
+            <button type="button" class="btn btn-blue" id="btnTemp" aria-live="polite">نسخ الرمز</button>
         </div>
 
         <!-- رمز التحقق -->
         <div class="card card--login">
             <div class="card-header">🛡️ رمز التحقق (Login Verification)</div>
             <div class="code-boxes" id="loginBoxes" role="img" aria-label="لا يوجد رمز"></div>
-            <button type="button" class="btn btn-blue" id="btnLogin">نسخ الرمز</button>
+            <button type="button" class="btn btn-blue" id="btnLogin" aria-live="polite">نسخ الرمز</button>
         </div>
     </div>
 
@@ -127,17 +136,26 @@
     const CONFIG = Object.freeze({
         serverUrl: "https://otp-private-j87d.onrender.com",
         endpoint: "/get-netflix",
-        pollMs: 4000,             // تحديث كل 4 ثوانٍ كما في الكود السابق
-        maxBackoffMs: 10000,      // إعادة محاولة سريعة بدون تأخير على العميل
+        pollMs: 10000,            // تحديث كل 10 ثوانٍ لتخفيف الضغط عن السيرفر
+        jitterMs: 2500,           // توزيع عشوائي يمنع تزامن طلبات العملاء
+        maxBackoffMs: 30000,      // تهدئة تدريجية عند تعثر الاتصال
+        rateLimitBaseMs: 30000,   // انتظار 30-60 ثانية عند 429 حتى ينفك الحظر
+        rateLimitMaxMs: 60000,
+        retryAfterCapMs: 120000,  // سقف احترام ترويسة Retry-After من السيرفر
+        minResumeGapMs: 5000,     // أقل فاصل قبل إعادة الجلب عند العودة للصفحة
+        manualCooldownMs: 3500,   // منع الضغط المتكرر السريع على زر التحديث
+        idleStopMs: 10 * 60 * 1000, // إيقاف التحديث التلقائي بعد 10 دقائق خمول
         timeoutMs: 65000,         // مهلة كافية لاستيقاظ سيرفر Render المجاني
-        coldStartHintMs: 6000,    // رسالة هادئة فقط إذا تأخر أول تحميل
+        coldStartHintMs: 6000,
         flashMs: 1800,
         codePlaceholders: 4
     });
 
     const UUID_RE = /[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}/i;
-    const PARAM_ID_RE = /^[\w-]{1,128}$/;
+    const PARAM_ID_RE = /^[a-z0-9-]{1,64}$/;
     const $ = (id) => document.getElementById(id);
+
+    const REFRESH_LABEL = "🔄 تحديث الأكواد الآن";
 
     const els = {
         content: $("contentArea"),
@@ -145,6 +163,7 @@
         blockedMsg: $("blockedMsg"),
         email: $("emailVal"),
         status: $("statusMsg"),
+        refreshBtn: $("btnRefresh"),
         approvalCard: $("approvalCard"),
         approvalLink: $("approvalLink"),
         boxes: { signIn: $("signInBoxes"), temp: $("tempBoxes"), login: $("loginBoxes") }
@@ -152,11 +171,19 @@
 
     const state = {
         values: { email: "", signIn: "", temp: "", login: "" },
+        hasLink: { signIn: false, temp: false, login: false },
         rendered: { signIn: null, temp: null, login: null },
         hasLoadedOnce: false,
         blocked: false,
+        stopped: false,
+        idle: false,
         inFlight: false,
         failures: 0,
+        rateLimitHits: 0,
+        rateLimitUntil: 0,
+        lastFetchAt: 0,
+        sessionStartedAt: Date.now(),
+        cooldownUntil: 0,
         timer: null
     };
 
@@ -170,12 +197,12 @@
     }
 
     const isUrlLike = (v) => /^https?:\/\//i.test(v);
+    const jitter = (ms) => Math.floor(Math.random() * ms);
 
     function toSafeUrl(raw) {
         try {
             const u = new URL(String(raw).trim());
-            if (u.protocol !== "https:" && u.protocol !== "http:") return null;
-            return u.href;
+            return u.protocol === "https:" ? u.href : null;
         } catch {
             return null;
         }
@@ -200,9 +227,10 @@
     function renderCode(type, rawValue) {
         const rawStr = rawValue === null || rawValue === undefined ? "" : String(rawValue).trim();
         const link = isUrlLike(rawStr) ? toSafeUrl(rawStr) : null;
-        const value = link ? toText(link, 2048) : toText(rawStr, 64);
+        const value = link ? toText(link, 2048) : isUrlLike(rawStr) ? "" : toText(rawStr, 64);
 
-        state.values[type] = value;
+        state.hasLink[type] = Boolean(link);
+        state.values[type] = link ? "" : value;
         if (state.rendered[type] === value) return;
         state.rendered[type] = value;
 
@@ -242,10 +270,14 @@
 
     function renderEmail(value) {
         const email = toText(value, 254);
-        if (!email) return;
-        state.values.email = email;
-        els.email.textContent = email;
-        els.email.classList.add("is-email");
+        if (email) {
+            state.values.email = email;
+            els.email.textContent = email;
+            els.email.classList.add("is-email");
+        } else if (!state.values.email) {
+            els.email.classList.remove("is-email");
+            els.email.textContent = "لا يتوفر بريد حالياً";
+        }
     }
 
     function renderApproval(data) {
@@ -278,12 +310,14 @@
     function showBlocked(message) {
         state.blocked = true;
         clearTimeout(state.timer);
+        setStatus("");
 
         state.values = { email: "", signIn: "", temp: "", login: "" };
         els.email.textContent = "";
         els.approvalLink.removeAttribute("href");
         els.approvalCard.hidden = true;
         for (const type of Object.keys(els.boxes)) {
+            state.hasLink[type] = false;
             state.rendered[type] = null;
             els.boxes[type].replaceChildren();
         }
@@ -292,6 +326,16 @@
         els.blocked.hidden = false;
         const text = toText(message, 300);
         if (text) els.blockedMsg.textContent = text;
+    }
+
+    function markInvalidLink() {
+        state.stopped = true;
+        clearTimeout(state.timer);
+        setStatus("");
+        els.email.classList.remove("is-email");
+        els.email.textContent = "رابط غير صالح";
+        els.refreshBtn.disabled = true;
+        els.refreshBtn.textContent = REFRESH_LABEL;
     }
 
     async function copyToClipboard(text) {
@@ -331,7 +375,10 @@
     async function handleCopy(key, btn) {
         const val = state.values[key];
         if (!val) {
-            flashBtn(btn, key === "email" ? "جاري الجلب..." : "لا يوجد رمز بعد");
+            const empty = key === "email"
+                ? (state.hasLoadedOnce ? "لا يوجد بريد" : "جاري الجلب...")
+                : (state.hasLink[key] ? "استخدم الرابط بالأعلى" : "لا يوجد رمز بعد");
+            flashBtn(btn, empty);
             return;
         }
         const ok = await copyToClipboard(val);
@@ -340,27 +387,53 @@
 
     const subId = extractSubId();
 
-    function nextDelay() {
-        if (state.failures <= 1) return CONFIG.pollMs;
-        return Math.min(CONFIG.pollMs * state.failures, CONFIG.maxBackoffMs);
+    function nextDelay(rateLimited, retryAfterMs) {
+        if (rateLimited) {
+            const base = Math.min(CONFIG.rateLimitBaseMs * Math.max(1, state.rateLimitHits), CONFIG.rateLimitMaxMs);
+            return Math.max(base, retryAfterMs) + jitter(5000);
+        }
+        if (state.failures >= 1) {
+            return Math.min(CONFIG.pollMs * (state.failures + 1), CONFIG.maxBackoffMs) + jitter(CONFIG.jitterMs);
+        }
+        return CONFIG.pollMs + jitter(CONFIG.jitterMs);
     }
 
     function schedule(delay) {
         clearTimeout(state.timer);
-        if (state.blocked || document.hidden) return;
-        state.timer = setTimeout(fetchData, delay);
+        if (state.blocked || state.stopped || document.hidden || navigator.onLine === false) return;
+        if (Date.now() - state.sessionStartedAt >= CONFIG.idleStopMs) {
+            state.idle = true;
+            setStatus("توقف التحديث التلقائي — اضغط «تحديث الأكواد الآن» لجلب أي كود جديد.");
+            return;
+        }
+        state.timer = setTimeout(() => fetchData(false), delay);
     }
 
-    async function fetchData() {
-        if (state.blocked || state.inFlight) return;
+    function resetActivity() {
+        state.sessionStartedAt = Date.now();
+        if (state.idle) {
+            state.idle = false;
+            setStatus("");
+        }
+    }
+
+    async function fetchData(isManual) {
+        if (state.blocked || state.stopped || state.inFlight) return;
 
         if (!subId) {
-            els.email.classList.remove("is-email");
-            els.email.textContent = "رابط غير صالح";
+            markInvalidLink();
             return;
         }
 
         state.inFlight = true;
+        state.lastFetchAt = Date.now();
+        if (isManual) {
+            els.refreshBtn.disabled = true;
+            els.refreshBtn.textContent = "جاري التحديث...";
+        }
+
+        let wasRateLimited = false;
+        let retryAfterMs = 0;
         const controller = new AbortController();
         const abortTimer = setTimeout(() => controller.abort(), CONFIG.timeoutMs);
         const coldTimer = !state.hasLoadedOnce
@@ -381,6 +454,18 @@
                 signal: controller.signal
             });
 
+            if (res.status === 429) {
+                wasRateLimited = true;
+                state.rateLimitHits++;
+                state.failures++;
+                const header = parseInt(res.headers.get("Retry-After") || "", 10);
+                if (Number.isFinite(header) && header > 0) {
+                    retryAfterMs = Math.min(header * 1000, CONFIG.retryAfterCapMs);
+                }
+                setStatus("يوجد ضغط مؤقت على البوابة، جاري التحديث تلقائياً بعد لحظات...");
+                return;
+            }
+
             let data = null;
             try { data = await res.json(); } catch { data = null; }
 
@@ -389,9 +474,16 @@
                 return;
             }
 
+            if (res.status === 400) {
+                markInvalidLink();
+                return;
+            }
+
             if (res.ok && data && data.status === "success") {
                 state.hasLoadedOnce = true;
                 state.failures = 0;
+                state.rateLimitHits = 0;
+                state.rateLimitUntil = 0;
                 setStatus("");
                 applyData(data);
             } else {
@@ -409,7 +501,19 @@
             clearTimeout(abortTimer);
             if (coldTimer) clearTimeout(coldTimer);
             state.inFlight = false;
-            schedule(nextDelay());
+            if (isManual) {
+                state.cooldownUntil = Date.now() + CONFIG.manualCooldownMs;
+                setTimeout(() => {
+                    if (state.stopped || state.blocked) return;
+                    els.refreshBtn.disabled = false;
+                    els.refreshBtn.textContent = REFRESH_LABEL;
+                }, CONFIG.manualCooldownMs);
+            }
+            const delay = nextDelay(wasRateLimited, retryAfterMs);
+            if (wasRateLimited) {
+                state.rateLimitUntil = Date.now() + delay;
+            }
+            schedule(delay);
         }
     }
 
@@ -418,24 +522,65 @@
     $("btnTemp").addEventListener("click", (e) => handleCopy("temp", e.currentTarget));
     $("btnLogin").addEventListener("click", (e) => handleCopy("login", e.currentTarget));
 
+    els.refreshBtn.addEventListener("click", () => {
+        if (state.blocked || state.stopped || state.inFlight || Date.now() < state.cooldownUntil) return;
+        if (navigator.onLine === false) {
+            setStatus("لا يوجد اتصال بالإنترنت، سيُستأنف التحديث تلقائياً عند عودته.");
+            return;
+        }
+        resetActivity();
+        state.failures = 0;
+        state.rateLimitHits = 0;
+        state.rateLimitUntil = 0;
+        clearTimeout(state.timer);
+        fetchData(true);
+    });
+
     document.addEventListener("visibilitychange", () => {
         if (document.hidden) {
             clearTimeout(state.timer);
-        } else if (!state.blocked) {
+        } else if (!state.blocked && !state.stopped) {
+            resetActivity();
             clearTimeout(state.timer);
-            fetchData();
+            const now = Date.now();
+            const wait = Math.max(
+                0,
+                state.rateLimitUntil - now,
+                CONFIG.minResumeGapMs - (now - state.lastFetchAt)
+            );
+            if (wait === 0) {
+                fetchData(false);
+            } else {
+                schedule(wait);
+            }
         }
     });
 
     window.addEventListener("online", () => {
-        if (state.blocked) return;
+        if (state.blocked || state.stopped) return;
+        resetActivity();
+        setStatus("");
         state.failures = 0;
+        state.rateLimitHits = 0;
+        state.rateLimitUntil = 0;
         clearTimeout(state.timer);
-        fetchData();
+        fetchData(false);
     });
 
+    window.addEventListener("offline", () => {
+        if (state.blocked || state.stopped) return;
+        clearTimeout(state.timer);
+        setStatus("لا يوجد اتصال بالإنترنت، سيُستأنف التحديث تلقائياً عند عودته.");
+    });
+
+    for (const img of document.querySelectorAll(".brand-header img")) {
+        const hide = () => { img.style.display = "none"; };
+        img.addEventListener("error", hide, { once: true });
+        if (img.complete && img.naturalWidth === 0) hide();
+    }
+
     for (const type of Object.keys(els.boxes)) renderCode(type, "");
-    fetchData();
+    fetchData(false);
 })();
 </script>
 
